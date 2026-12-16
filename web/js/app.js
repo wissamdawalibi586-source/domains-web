@@ -179,6 +179,43 @@
     render(el('<div class="screen"><div class="loading-full"><div class="spin"></div></div></div>'));
   }
 
+  /* ---------- شاشة تشخيص مؤقتة: تعرض ردود الخادم الخام لبناء الحجز ---------- */
+  function screenDebug() {
+    const probes = [
+      ['GET', 'profile/academic'],
+      ['GET', 'academic/enums'],
+      ['GET', 'study-zone/bookings/booking-rules'],
+      ['GET', 'study-zone/bookings/availability'],
+      ['GET', 'study-zone/bookings/timeline'],
+      ['GET', 'study-zone/bookings'],
+      ['GET', 'study-zone/token-transactions'],
+      ['GET', 'study-zone/breaks'],
+      ['GET', 'activity-events/enums'],
+      ['GET', 'events'],
+      ['GET', 'activity-events'],
+      ['GET', 'workshops'],
+    ];
+    const node = el(
+      '<div class="screen">' +
+      '<div class="topbar"><button class="back" id="back">→</button><h2>تشخيص (مؤقت)</h2></div>' +
+      '<p class="sub">صوّر هذه الصفحة وأرسلها، ثم سنحذفها. لا تحتوي بياناتك الحساسة.</p>' +
+      '<div id="out"></div></div>'
+    );
+    node.querySelector('#back').addEventListener('click', () => go('#/'));
+    render(node);
+    const out = node.querySelector('#out');
+    probes.forEach(async ([m, p]) => {
+      const box = el('<div class="note" style="white-space:pre-wrap;word-break:break-word;direction:ltr;text-align:left;font-family:monospace;font-size:11px"></div>');
+      box.textContent = m + ' ' + p + ' …';
+      out.appendChild(box);
+      const r = await Api.request(p, { method: m, auth: true });
+      let body = '';
+      try { body = JSON.stringify(r.data !== undefined ? r.data : r.raw); } catch (e) { body = String(r.message); }
+      if (body && body.length > 600) body = body.slice(0, 600) + '…';
+      box.textContent = '[' + r.status + '] ' + m + ' ' + p + '\n' + (r.message ? ('msg: ' + r.message + '\n') : '') + body;
+    });
+  }
+
   /* ---------- الموجّه ---------- */
   function route() {
     const h = location.hash || '#/';
@@ -192,6 +229,7 @@
       case '#/events': screenStub('الفعاليات والورش'); break;
       case '#/bookings': screenStub('حجوزاتي'); break;
       case '#/profile': screenStub('ملفي الشخصي'); break;
+      case '#/debug': authed ? screenDebug() : screenLogin(); break;
       default: authed ? screenHome() : screenLogin();
     }
   }
