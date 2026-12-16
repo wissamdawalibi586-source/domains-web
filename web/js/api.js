@@ -61,15 +61,30 @@
       if (t) headers['Authorization'] = 'Bearer ' + t;
     }
     let res, json;
+    const ctrl = ('AbortController' in global) ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
     try {
       res = await fetch(BASE + '/' + path.replace(/^\//, ''), {
         method,
         headers,
         body: body != null ? JSON.stringify(body) : undefined,
+        signal: ctrl ? ctrl.signal : undefined,
+        cache: 'no-store',
       });
     } catch (e) {
-      return { ok: false, status: 0, message: 'تعذّر الاتصال بالخادم. تحقّق من الإنترنت.', networkError: true };
+      if (timer) clearTimeout(timer);
+      const aborted = e && e.name === 'AbortError';
+      return {
+        ok: false,
+        status: 0,
+        networkError: true,
+        timeout: aborted,
+        message: aborted
+          ? 'الخادم لا يستجيب. قد تحجب شبكتك الاتصال — جرّب شبكة أخرى (بيانات الجوّال بدل الواي‑فاي، أو العكس).'
+          : 'تعذّر الاتصال بالخادم. تحقّق من الإنترنت.',
+      };
     }
+    if (timer) clearTimeout(timer);
     const text = await res.text();
     try { json = text ? JSON.parse(text) : {}; } catch (e) { json = { message: text }; }
 
