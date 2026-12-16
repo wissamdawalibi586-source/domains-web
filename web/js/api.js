@@ -1,0 +1,127 @@
+/* Domains Web — API client
+ * يتصل مباشرة بخادم التطبيق نفسه. CORS مفتوح، فلا حاجة لخادم وسيط.
+ */
+(function (global) {
+  'use strict';
+
+  const BASE = 'https://system.domains-sy.com/api/mobile';
+  const LS = {
+    access: 'dw_access_token',
+    refresh: 'dw_refresh_token',
+    lang: 'dw_lang',
+    profile: 'dw_profile',
+  };
+
+  function getLang() {
+    try { return localStorage.getItem(LS.lang) || 'ar'; } catch (e) { return 'ar'; }
+  }
+  function setLang(l) { try { localStorage.setItem(LS.lang, l); } catch (e) {} }
+
+  function getToken() {
+    try { return localStorage.getItem(LS.access) || ''; } catch (e) { return ''; }
+  }
+  function setTokens(access, refresh) {
+    try {
+      if (access) localStorage.setItem(LS.access, access);
+      if (refresh) localStorage.setItem(LS.refresh, refresh);
+    } catch (e) {}
+  }
+  function clearTokens() {
+    try {
+      localStorage.removeItem(LS.access);
+      localStorage.removeItem(LS.refresh);
+      localStorage.removeItem(LS.profile);
+    } catch (e) {}
+  }
+  function isLoggedIn() { return !!getToken(); }
+
+  function saveProfile(p) {
+    try { localStorage.setItem(LS.profile, JSON.stringify(p || {})); } catch (e) {}
+  }
+  function getProfile() {
+    try { return JSON.parse(localStorage.getItem(LS.profile) || '{}'); } catch (e) { return {}; }
+  }
+
+  /* يوحّد رقم الهاتف السوري: 09xxxxxxxx -> يبقى كما هو افتراضياً.
+     يقبل مسافات/شرطات، ويحذفها. يحوّل +963 أو 00963 إلى 0 محلي. */
+  function normalizePhone(raw) {
+    let p = (raw || '').trim().replace(/[\s\-()]/g, '');
+    if (p.startsWith('+963')) p = '0' + p.slice(4);
+    else if (p.startsWith('00963')) p = '0' + p.slice(5);
+    else if (p.startsWith('963')) p = '0' + p.slice(3);
+    return p;
+  }
+
+  /* الطلب الأساسي. يعيد {ok, status, data, message, errors, raw} */
+  async function request(path, { method = 'GET', body = null, auth = false, lang } = {}) {
+    const headers = { 'Accept': 'application/json', 'Accept-Language': lang || getLang() };
+    if (body != null) headers['Content-Type'] = 'application/json';
+    if (auth) {
+      const t = getToken();
+      if (t) headers['Authorization'] = 'Bearer ' + t;
+    }
+    let res, json;
+    try {
+      res = await fetch(BASE + '/' + path.replace(/^\//, ''), {
+        method,
+        headers,
+        body: body != null ? JSON.stringify(body) : undefined,
+      });
+    } catch (e) {
+      return { ok: false, status: 0, message: 'تعذّر الاتصال بالخادم. تحقّق من الإنترنت.', networkError: true };
+    }
+    const text = await res.text();
+    try { json = text ? JSON.parse(text) : {}; } catch (e) { json = { message: text }; }
+
+    const out = {
+      ok: res.ok && json.success !== false,
+      status: res.status,
+      data: json.data,
+      message: json.message || (json.error && json.error.message) || '',
+      errors: json.errors || (json.error && json.error.details) || null,
+      errorCode: json.error && json.error.error_code,
+      raw: json,
+    };
+    return out;
+  }
+
+  const Api = {
+    BASE,
+    LS,
+    getLang, setLang,
+    getToken, setTokens, clearTokens, isLoggedIn,
+    saveProfile, getProfile,
+    normalizePhone,
+    request,
+
+    /* ---------- بيانات عامة (بدون توثيق) ---------- */
+    governorates: () => request('locations/governorates'),
+    areas: (govId) => request('locations/areas' + (govId ? ('?governorate_id=' + encodeURIComponent(govId)) : '')),
+    workFields: () => request('work/fields'),
+    workTypes: () => request('work/types'),
+
+    /* ---------- المصادقة ---------- */
+    // يرسل رمز تحقق إلى الهاتف (للتسجيل والدخول معاً)
+    sendCode: (phone) => request('auth/register-phone-number', {
+      method: 'POST',
+      body: { phone_number: normalizePhone(phone), channel: 'phone' },
+    }),
+    // إعادة إرسال الرمز
+    resendCode: (phone) => request('auth/resend-code-for-user', {
+      method: 'POST',
+      body: { phone_number: normalizePhone(phone) },
+    }),
+    // يؤكّد الرمز ويعيد التوكِن. ملاحظة: الطريقة PUT.
+    verifyCode: (phone, code) => request('auth/verify-code', {
+      method: 'PUT',
+      body: { phone_number: normalizePhone(phone), code: String(code), channel: 'phone' },
+    }),
+    logout: () => request('auth/logout', { method: 'POST', auth: true }),
+
+    /* ---------- بيانات المستخدم (بتوثيق) ---------- */
+    me: () => request('profile/academic', { auth: true }),
+    academicEnums: () => request('academic/enums', { auth: true }),
+  };
+
+  global.Api = Api;
+})(window);

@@ -1,0 +1,5 @@
+# الملف الأصلي للتطبيق ومستخرجاته — ضخمة ولا تُنشر
+apk/
+strings.txt
+node_modules/
+.DS_Store

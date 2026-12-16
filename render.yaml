@@ -1,0 +1,13 @@
+# نشر دومينز ويب كموقع ثابت على Render.
+# بعد ربط المستودع على Render، سيُنشر محتوى مجلد web/ كموقع ثابت على HTTPS.
+services:
+  - type: web
+    name: domains-web
+    runtime: static
+    staticPublishPath: ./web
+    buildCommand: "echo no build needed"
+    pullRequestPreviewsEnabled: false
+    headers:
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer

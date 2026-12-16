@@ -1,0 +1,17 @@
+{
+  "name": "دومينز",
+  "short_name": "دومينز",
+  "description": "إنشاء الحساب والحجز في مركز دومينز",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1420",
+  "theme_color": "#0f1420",
+  "icons": [
+    { "src": "icons/logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/logo.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
