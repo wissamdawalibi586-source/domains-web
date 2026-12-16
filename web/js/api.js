@@ -136,6 +136,17 @@
     /* ---------- بيانات المستخدم (بتوثيق) ---------- */
     me: () => request('profile/academic', { auth: true }),
     academicEnums: () => request('academic/enums', { auth: true }),
+
+    /* ---------- منطقة الدراسة ---------- */
+    szTimeline: (date) => request('study-zone/bookings/timeline' + (date ? ('?date=' + encodeURIComponent(date)) : ''), { auth: true }),
+    szAvailability: () => request('study-zone/bookings/availability', { auth: true }),
+    szTokens: () => request('study-zone/token-transactions', { auth: true }),
+    szMyBookings: () => request('study-zone/bookings', { auth: true }),
+    szBook: (startsAt, endsAt) => request('study-zone/bookings', { method: 'POST', auth: true, body: { starts_at: startsAt, ends_at: endsAt } }),
+    szCancel: (id) => request('study-zone/bookings/' + id, { method: 'DELETE', auth: true }),
+
+    /* ---------- الفعاليات ---------- */
+    events: () => request('activity-events', { auth: true }),
   };
 
   global.Api = Api;

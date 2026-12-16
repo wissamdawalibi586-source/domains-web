@@ -179,31 +179,174 @@
     render(el('<div class="screen"><div class="loading-full"><div class="spin"></div></div></div>'));
   }
 
-  /* ---------- شاشة تشخيص مؤقتة: تعرض ردود الخادم الخام لبناء الحجز ---------- */
-  function screenDebug() {
-    const probes = [
-      ['GET', 'study-zone/bookings/timeline'],
-      ['POST', 'study-zone/bookings', {}],
-      ['POST', 'study-zone/bookings', { date: '2026-12-20', start_time: '10:00', end_time: '11:00' }],
-    ];
+  /* ---------- أدوات الوقت ---------- */
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function fmtDate(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function parseMin(dt) { const t = (dt.split(' ')[1] || dt); const a = t.split(':'); return (+a[0]) * 60 + (+a[1]); }
+  function hm(m) { return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60); }
+  function hmLabel(m) { const h = Math.floor(m / 60), mm = m % 60; const am = h < 12; let h12 = h % 12; if (h12 === 0) h12 = 12; return h12 + (mm ? (':' + pad2(mm)) : '') + (am ? ' ص' : ' م'); }
+  const AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+  /* ---------- حجز منطقة الدراسة ---------- */
+  function screenStudyZone() {
     const node = el(
-      '<div class="screen">' +
-      '<div class="topbar"><button class="back" id="back">→</button><h2>تشخيص (مؤقت)</h2></div>' +
-      '<p class="sub">صوّر هذه الصفحة وأرسلها، ثم سنحذفها. لا تحتوي بياناتك الحساسة.</p>' +
-      '<div id="out"></div></div>'
+      '<div class="screen" style="padding:0">' +
+      '<div class="topbar"><button class="back" id="back">→</button><h2>حجز منطقة الدراسة</h2></div>' +
+      '<div class="pagepad">' +
+      '  <div class="balance"><div><div class="l">رصيدك من التوكِنز</div></div><div class="n" id="bal">—</div></div>' +
+      '  <div class="days" id="days"></div>' +
+      '  <div id="body"></div>' +
+      '</div></div>'
     );
     node.querySelector('#back').addEventListener('click', () => go('#/'));
     render(node);
-    const out = node.querySelector('#out');
-    probes.forEach(async ([m, p, reqBody]) => {
-      const box = el('<div class="note" style="white-space:pre-wrap;word-break:break-word;direction:ltr;text-align:left;font-family:monospace;font-size:11px"></div>');
-      box.textContent = m + ' ' + p + ' …';
-      out.appendChild(box);
-      const r = await Api.request(p, { method: m, auth: true, body: reqBody != null ? reqBody : null });
-      let body = '';
-      try { body = JSON.stringify(r.raw !== undefined ? r.raw : r.data); } catch (e) { body = String(r.message); }
-      if (body && body.length > 2000) body = body.slice(0, 2000) + '…';
-      box.textContent = '[' + r.status + '] ' + m + ' ' + p + '\n' + body;
+
+    const daysEl = node.querySelector('#days');
+    const bodyEl = node.querySelector('#body');
+    const balEl = node.querySelector('#bal');
+    const state = { date: fmtDate(new Date()), settings: {}, start: null };
+
+    // أزرار الأيام (٧ أيام)
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(); d.setDate(d.getDate() + i);
+      const ds = fmtDate(d);
+      const b = el('<div class="day"><div class="dn">' + (i === 0 ? 'اليوم' : AR_DAYS[d.getDay()]) + '</div><div class="dd">' + d.getDate() + '</div></div>');
+      if (ds === state.date) b.classList.add('sel');
+      b.addEventListener('click', () => { state.date = ds; state.start = null; daysEl.querySelectorAll('.day').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); loadTimeline(); });
+      daysEl.appendChild(b);
+    }
+
+    // الرصيد والإعدادات
+    Api.szTokens().then(r => { if (r.ok && r.data && r.data.stats) balEl.textContent = r.data.stats.current_balance_tokens; });
+    Api.szAvailability().then(r => { if (r.ok && r.data && r.data.settings) state.settings = r.data.settings; });
+
+    function loadTimeline() {
+      bodyEl.innerHTML = '<div class="loading-full" style="padding:30px 0"><div class="spin"></div></div>';
+      Api.szTimeline(state.date).then(r => {
+        if (!r.ok) { bodyEl.innerHTML = ''; bodyEl.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر تحميل الأوقات') + '</div>')); return; }
+        renderDay(r.data || {});
+      });
+    }
+
+    function renderDay(data) {
+      bodyEl.innerHTML = '';
+      if (data.is_closed) { bodyEl.appendChild(el('<div class="empty"><div class="ico">🔒</div>المكان مغلق في هذا اليوم</div>')); return; }
+      const slot = data.slot_minutes || state.settings.slot_minutes || 30;
+      const maxMin = (state.settings.max_booking_hours || 4) * 60;
+      const tokVal = state.settings.token_value_minutes || 30;
+      const sel = (data.slots || []).filter(s => s.is_selectable);
+      if (!sel.length) { bodyEl.appendChild(el('<div class="empty"><div class="ico">🕒</div>لا توجد فترات متاحة للحجز في هذا اليوم</div>')); return; }
+
+      // خلايا ٣٠ دقيقة القابلة للحجز
+      let cells = [];
+      sel.forEach(s => { const a = parseMin(s.starts_at), b = parseMin(s.ends_at); for (let t = a; t + slot <= b; t += slot) cells.push(t); });
+      cells = Array.from(new Set(cells)).sort((x, y) => x - y);
+      const cellSet = new Set(cells);
+
+      bodyEl.appendChild(el('<div class="seclabel">اختر وقت البدء</div>'));
+      const startChips = el('<div class="chips" id="starts"></div>');
+      bodyEl.appendChild(startChips);
+      const endWrap = el('<div id="endwrap"></div>');
+      bodyEl.appendChild(endWrap);
+
+      cells.forEach(t => {
+        const c = el('<button class="chip">' + hm(t) + '</button>');
+        c.addEventListener('click', () => {
+          state.start = t;
+          startChips.querySelectorAll('.chip').forEach(x => x.classList.remove('sel'));
+          c.classList.add('sel');
+          renderEnds(t);
+        });
+        startChips.appendChild(c);
+      });
+
+      function renderEnds(S) {
+        endWrap.innerHTML = '';
+        const ends = []; let t = S;
+        while (cellSet.has(t) && (t + slot - S) <= maxMin) { ends.push(t + slot); t += slot; }
+        endWrap.appendChild(el('<div class="seclabel">اختر وقت الانتهاء</div>'));
+        const ec = el('<div class="chips"></div>');
+        endWrap.appendChild(ec);
+        ends.forEach(e => {
+          const c = el('<button class="chip">' + hm(e) + '</button>');
+          c.addEventListener('click', () => { ec.querySelectorAll('.chip').forEach(x => x.classList.remove('sel')); c.classList.add('sel'); showSummary(S, e, tokVal); });
+          ec.appendChild(c);
+        });
+      }
+
+      function showSummary(S, E, tv) {
+        let sm = endWrap.querySelector('.summary'); if (sm) sm.remove();
+        let bt = endWrap.querySelector('#confirm'); if (bt) bt.remove();
+        const dur = E - S; const cost = Math.ceil(dur / tv);
+        const box = el('<div class="summary">' +
+          '<div class="line"><span>اليوم</span><span class="v">' + state.date + '</span></div>' +
+          '<div class="line"><span>من</span><span class="v">' + hmLabel(S) + '</span></div>' +
+          '<div class="line"><span>إلى</span><span class="v">' + hmLabel(E) + '</span></div>' +
+          '<div class="line"><span>المدة</span><span class="v">' + (dur / 60) + ' ساعة</span></div>' +
+          '<div class="line"><span>التكلفة</span><span class="v cost">' + cost + ' توكِن</span></div>' +
+          '</div>');
+        endWrap.appendChild(box);
+        const confirm = el('<button class="btn" id="confirm">تأكيد الحجز</button>');
+        confirm.addEventListener('click', async () => {
+          btnLoading(confirm, true);
+          const starts = state.date + ' ' + hm(S) + ':00';
+          const ends = state.date + ' ' + hm(E) + ':00';
+          const r = await Api.szBook(starts, ends);
+          btnLoading(confirm, false);
+          if (r.ok) { toast('تم الحجز بنجاح ✅', 'ok'); go('#/bookings'); }
+          else { toast(r.message || (r.errors && Object.values(r.errors)[0][0]) || 'تعذّر الحجز', 'err'); }
+        });
+        endWrap.appendChild(confirm);
+      }
+    }
+
+    loadTimeline();
+  }
+
+  /* ---------- حجوزاتي ---------- */
+  function screenBookings() {
+    const node = el(
+      '<div class="screen" style="padding:0">' +
+      '<div class="topbar"><button class="back" id="back">→</button><h2>حجوزاتي</h2></div>' +
+      '<div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>'
+    );
+    node.querySelector('#back').addEventListener('click', () => go('#/'));
+    render(node);
+    const body = node.querySelector('#body');
+    Api.szMyBookings().then(r => {
+      body.innerHTML = '';
+      const list = (r.data && (r.data.bookings || r.data)) || [];
+      if (!r.ok) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
+      if (!list.length) { body.appendChild(el('<div class="empty"><div class="ico">🎟️</div>لا توجد حجوزات بعد.<br>احجز وقتك من منطقة الدراسة.</div>')); return; }
+      list.forEach(b => {
+        const when = (b.starts_at_label || b.starts_at || '') + ' — ' + (b.ends_at_label || b.ends_at_short || b.ends_at || '');
+        const status = b.status_label || b.status || '';
+        const color = b.status_color || 'var(--surface-2)';
+        const card = el('<div class="bk"><div class="when">' + (b.date || '') + '</div><div class="meta">' + when + '</div>' + (status ? ('<span class="tag" style="background:' + color + '33;color:' + color + '">' + status + '</span>') : '') + '</div>');
+        body.appendChild(card);
+      });
+    });
+  }
+
+  /* ---------- الفعاليات ---------- */
+  function screenEvents() {
+    const node = el(
+      '<div class="screen" style="padding:0">' +
+      '<div class="topbar"><button class="back" id="back">→</button><h2>الفعاليات والورش</h2></div>' +
+      '<div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>'
+    );
+    node.querySelector('#back').addEventListener('click', () => go('#/'));
+    render(node);
+    const body = node.querySelector('#body');
+    Api.events().then(r => {
+      body.innerHTML = '';
+      const list = (r.data && (r.data.events || r.data)) || [];
+      if (!r.ok) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
+      if (!Array.isArray(list) || !list.length) { body.appendChild(el('<div class="empty"><div class="ico">📅</div>لا توجد فعاليات متاحة حالياً.</div>')); return; }
+      list.forEach(ev => {
+        const card = el('<div class="bk"><div class="when">' + (ev.title || ev.name || 'فعالية') + '</div><div class="meta">' + (ev.starts_at_label || ev.date || '') + '</div></div>');
+        body.appendChild(card);
+      });
     });
   }
 
@@ -216,11 +359,10 @@
       case '#/login': screenLogin(); break;
       case '#/otp': screenOtp(); break;
       case '#/': authed ? screenHome() : screenLogin(); break;
-      case '#/study-zone': screenStub('حجز منطقة الدراسة'); break;
-      case '#/events': screenStub('الفعاليات والورش'); break;
-      case '#/bookings': screenStub('حجوزاتي'); break;
+      case '#/study-zone': screenStudyZone(); break;
+      case '#/events': screenEvents(); break;
+      case '#/bookings': screenBookings(); break;
       case '#/profile': screenStub('ملفي الشخصي'); break;
-      case '#/debug': authed ? screenDebug() : screenLogin(); break;
       default: authed ? screenHome() : screenLogin();
     }
   }
