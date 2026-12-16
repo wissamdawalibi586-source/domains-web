@@ -182,18 +182,9 @@
   /* ---------- شاشة تشخيص مؤقتة: تعرض ردود الخادم الخام لبناء الحجز ---------- */
   function screenDebug() {
     const probes = [
-      ['GET', 'profile/academic'],
-      ['GET', 'academic/enums'],
-      ['GET', 'study-zone/bookings/booking-rules'],
-      ['GET', 'study-zone/bookings/availability'],
       ['GET', 'study-zone/bookings/timeline'],
-      ['GET', 'study-zone/bookings'],
-      ['GET', 'study-zone/token-transactions'],
-      ['GET', 'study-zone/breaks'],
-      ['GET', 'activity-events/enums'],
-      ['GET', 'events'],
-      ['GET', 'activity-events'],
-      ['GET', 'workshops'],
+      ['POST', 'study-zone/bookings', {}],
+      ['POST', 'study-zone/bookings', { date: '2026-12-20', start_time: '10:00', end_time: '11:00' }],
     ];
     const node = el(
       '<div class="screen">' +
@@ -204,15 +195,15 @@
     node.querySelector('#back').addEventListener('click', () => go('#/'));
     render(node);
     const out = node.querySelector('#out');
-    probes.forEach(async ([m, p]) => {
+    probes.forEach(async ([m, p, reqBody]) => {
       const box = el('<div class="note" style="white-space:pre-wrap;word-break:break-word;direction:ltr;text-align:left;font-family:monospace;font-size:11px"></div>');
       box.textContent = m + ' ' + p + ' …';
       out.appendChild(box);
-      const r = await Api.request(p, { method: m, auth: true });
+      const r = await Api.request(p, { method: m, auth: true, body: reqBody != null ? reqBody : null });
       let body = '';
-      try { body = JSON.stringify(r.data !== undefined ? r.data : r.raw); } catch (e) { body = String(r.message); }
-      if (body && body.length > 600) body = body.slice(0, 600) + '…';
-      box.textContent = '[' + r.status + '] ' + m + ' ' + p + '\n' + (r.message ? ('msg: ' + r.message + '\n') : '') + body;
+      try { body = JSON.stringify(r.raw !== undefined ? r.raw : r.data); } catch (e) { body = String(r.message); }
+      if (body && body.length > 2000) body = body.slice(0, 2000) + '…';
+      box.textContent = '[' + r.status + '] ' + m + ' ' + p + '\n' + body;
     });
   }
 
