@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>دومينز — ملصق آيفون</title>
+  <link rel="icon" href="icons/logo.png" />
+  <style>
+    :root { --ink:#1b1f4a; --indigo:#4c48b8; --indigo2:#6c5ce7; --cyan:#55bee5; --amber:#f59e0b; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    html,body { background:#eef0f6; }
+    body { font-family:"Segoe UI",Tahoma,system-ui,Arial,sans-serif; color:var(--ink); display:flex; justify-content:center; padding:20px; }
+
+    .poster { width:420px; max-width:100%; background:#fff; border-radius:26px; overflow:hidden; box-shadow:0 24px 70px rgba(27,31,74,.18); }
+    .inner { padding:30px 28px 24px; }
+
+    .qrbox { background:#fff; border:3px solid var(--indigo); border-radius:22px; padding:20px; margin:4px auto 18px; width:286px; max-width:86%; }
+    .qrbox svg { display:block; width:100%; height:auto; }
+
+    .scanfail { text-align:center; color:#6b7191; font-size:13.5px; margin-bottom:6px; }
+    .linkpill { direction:ltr; text-align:center; background:#f3f4fb; border:1.5px dashed var(--indigo2);
+                border-radius:12px; padding:12px 8px; font-size:18px; font-weight:800; color:var(--indigo); white-space:nowrap; }
+
+    .title { text-align:center; font-size:24px; font-weight:800; color:var(--indigo); margin:22px 0 4px; }
+    .subtitle { text-align:center; color:#6b7191; font-size:13.5px; margin-bottom:18px; }
+    .dot { color:var(--cyan); font-weight:900; }
+
+    .step { display:flex; align-items:flex-start; gap:12px; padding:9px 0; }
+    .num { flex:0 0 auto; width:30px; height:30px; border-radius:50%; background:linear-gradient(135deg,var(--indigo2),var(--cyan));
+           color:#fff; font-weight:800; font-size:15px; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 10px rgba(108,92,231,.35); }
+    .step p { font-size:15px; line-height:1.55; padding-top:3px; color:#2b2f55; }
+    .step b { color:var(--ink); }
+    .share { display:inline-flex; align-items:center; justify-content:center; width:21px; height:21px; border:1.6px solid var(--indigo); border-radius:5px; color:var(--indigo); font-weight:900; vertical-align:middle; position:relative; }
+
+    .footer { background:linear-gradient(135deg,var(--indigo),var(--indigo2)); color:#fff; padding:18px; display:flex; align-items:center; justify-content:center; gap:12px; }
+    .footer img { width:40px; height:40px; border-radius:11px; background:#fff2; }
+    .footer .wm { font-size:26px; font-weight:800; letter-spacing:.5px; }
+
+    @media print {
+      @page { size:A4 portrait; margin:12mm; }
+      html,body { background:#fff; }
+      body { padding:0; display:block; }
+      .poster { box-shadow:none; width:165mm; max-width:100%; margin:0 auto; border:1px solid #e6e8f2; }
+    }
+  </style>
+</head>
+<body>
+  <div class="poster">
+    <div class="inner">
+      <div class="qrbox" id="qr"></div>
+
+      <div class="scanfail">لم يعمل المسح؟ اكتب هذا الرابط في المتصفح</div>
+      <div class="linkpill">domains-web.onrender.com</div>
+
+      <div class="title">لأجهزة آيفون</div>
+      <div class="subtitle">يعمل مباشرة من المتصفح <span class="dot">•</span> بلا تنزيل</div>
+
+      <div class="step"><div class="num">١</div><p>امسح الرمز بكاميرا الآيفون، وافتح الرابط في <b>Safari</b>.</p></div>
+      <div class="step"><div class="num">٢</div><p>سجّل برقم هاتفك، ويصلك رمز تحقّق عبر <b>SMS</b>.</p></div>
+      <div class="step"><div class="num">٣</div><p>للاستخدام كتطبيق: اضغط زر المشاركة <span class="share">↑</span> ثم <b>«إضافة إلى الشاشة الرئيسية»</b>.</p></div>
+      <div class="step"><div class="num">٤</div><p>افتح <b>دومينز</b> من شاشتك الرئيسية كأي تطبيق.</p></div>
+    </div>
+
+    <div class="footer">
+      <img src="icons/logo.png" alt="" />
+      <span class="wm">دومينز</span>
+    </div>
+  </div>
+
+  <script src="js/qrcode.js"></script>
+  <script>
+    (function () {
+      var url = 'https://domains-web.onrender.com';
+      var q = qrcode(0, 'M'); q.addData(url); q.make();
+      document.getElementById('qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
+      var svg = document.querySelector('#qr svg'); if (svg) { svg.removeAttribute('width'); svg.removeAttribute('height'); }
+    })();
+  </script>
+</body>
+</html>
