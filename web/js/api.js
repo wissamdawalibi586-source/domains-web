@@ -155,12 +155,17 @@
     szQrCode: () => request('study-zone/qr-code', { auth: true }),
     szTermsText: () => request('settings/study-zone-terms', { auth: true }),
     bookingTermsText: () => request('study-zone/bookings/terms', { auth: true }),
-    // تسجيل الموافقة: تحديث الملف بالحقل accepted_terms (ونُجرّب نقطة settings احتياطًا)
+    // تسجيل الموافقة: إعادة حفظ الملف كاملًا مع حقول الموافقة (الطريقة المؤكَّدة التي تُسقِط البوّابة)
     acceptTerms: async () => {
-      const flags = { accepted_terms: true, agree_terms: true, terms_accepted: true, agreed_terms: true };
-      let r = await request('profile/academic', { method: 'PUT', auth: true, body: flags });
-      if (!r.ok) { const r2 = await request('settings/accept-terms', { auth: true }); if (r2.ok) r = r2; }
-      return r;
+      const me = await request('profile/academic', { auth: true });
+      const d = (me.ok && me.data) || {};
+      const body = {};
+      Object.keys(d).forEach(k => { if (d[k] === null || typeof d[k] !== 'object') body[k] = d[k]; });
+      ['id', 'user_code', 'avatar', 'full_name', 'gender_label', 'user_type_label', 'marital_status_label',
+        'nationality', 'created_at', 'updated_at', 'terms_accepted_at', 'study_zone_terms_accepted_at',
+        'longitude', 'latitude', 'is_active', 'status', 'points'].forEach(k => delete body[k]);
+      Object.assign(body, { accepted_terms: true, agree_terms: true, terms_accepted: true, accepted_general_terms: true, consent: true });
+      return request('profile/academic', { method: 'PUT', auth: true, body });
     },
 
     /* ---------- الفعاليات والأنشطة ---------- */
