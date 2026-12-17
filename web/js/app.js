@@ -886,9 +886,14 @@
     }
   }
 
-  // انتهاء الجلسة (دخول من جهاز آخر / توكِن منتهٍ) → إعادة لشاشة الدخول
+  // انتهاء الجلسة الحقيقي فقط (دخول من جهاز آخر) → إعادة لشاشة الدخول.
+  // لا نطرد المستخدم على كل 401 (قد يكون حسابًا غير مُفعَّل بصلاحيات محدودة).
   let sessionEndedShown = false;
-  Api.setUnauthorizedHandler(() => {
+  Api.setUnauthorizedHandler((out) => {
+    const msg = (out && out.message) || '';
+    const isSessionEnded = /جهاز\s*آخر|انتهت\s*الجلسة|session.?ended|another\s*device|logged\s*in/i.test(msg)
+      || (out && /SESSION/i.test(out.errorCode || ''));
+    if (!isSessionEnded) return; // صلاحية ناقصة أو خطأ آخر: نُبقيه داخلًا
     if (sessionEndedShown) return;
     if (location.hash === '#/login' || location.hash === '#/otp') return;
     sessionEndedShown = true;
