@@ -115,21 +115,21 @@
     workFields: () => request('work/fields'),
     workTypes: () => request('work/types'),
 
-    /* ---------- المصادقة ---------- */
-    // يرسل رمز تحقق إلى الهاتف (للتسجيل والدخول معاً)
-    sendCode: (phone) => request('auth/register-phone-number', {
-      method: 'POST',
-      body: { phone_number: normalizePhone(phone), channel: 'phone' },
+    /* ---------- المصادقة (هاتف أو بريد) ---------- */
+    _idBody: (identifier, channel) => (channel === 'email'
+      ? { email: (identifier || '').trim(), channel: 'email' }
+      : { phone_number: normalizePhone(identifier), channel: 'phone' }),
+    // يرسل رمز تحقق (للتسجيل والدخول معاً)
+    sendCode: (identifier, channel) => request('auth/register-phone-number', {
+      method: 'POST', body: Api._idBody(identifier, channel || 'phone'),
     }),
     // إعادة إرسال الرمز
-    resendCode: (phone) => request('auth/resend-code-for-user', {
-      method: 'POST',
-      body: { phone_number: normalizePhone(phone) },
+    resendCode: (identifier, channel) => request('auth/resend-code-for-user', {
+      method: 'POST', body: Api._idBody(identifier, channel || 'phone'),
     }),
     // يؤكّد الرمز ويعيد التوكِن. ملاحظة: الطريقة PUT.
-    verifyCode: (phone, code) => request('auth/verify-code', {
-      method: 'PUT',
-      body: { phone_number: normalizePhone(phone), code: String(code), channel: 'phone' },
+    verifyCode: (identifier, code, channel) => request('auth/verify-code', {
+      method: 'PUT', body: Object.assign(Api._idBody(identifier, channel || 'phone'), { code: String(code) }),
     }),
     logout: () => request('auth/logout', { method: 'POST', auth: true }),
 

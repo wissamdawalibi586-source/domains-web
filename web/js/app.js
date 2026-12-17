@@ -30,47 +30,55 @@
 
   const brandTop = '<div class="brand"><img src="icons/logo.png" alt="Domains" /><h1>دومينز</h1><p>إنشاء الحساب والحجز</p></div>';
 
-  /* ---------- شاشة الدخول/التسجيل: إدخال الهاتف ---------- */
+  /* ---------- شاشة الدخول/التسجيل (مطابقة للتطبيق) ---------- */
   function screenLogin() {
     const node = el(
-      '<div class="screen">' + brandTop +
-      '<h2 class="title">أهلاً بك</h2>' +
-      '<p class="sub">أدخل رقم هاتفك ليصلك رمز تحقق عبر رسالة نصية. يصلح للتسجيل الجديد وللدخول معاً.</p>' +
-      '<div class="field" data-field="phone_number">' +
-      '  <label>رقم الهاتف</label>' +
-      '  <input class="input" id="phone" type="tel" inputmode="tel" placeholder="09XXXXXXXX" dir="ltr" autocomplete="tel" />' +
-      '  <div class="err"></div>' +
+      '<div class="screen" style="display:flex;flex-direction:column">' +
+      '<div style="flex:1;display:flex;flex-direction:column;justify-content:center;max-width:100%">' +
+      '  <div class="center" style="margin-bottom:26px"><div style="font-size:40px">👋</div><h1 style="font-size:30px;margin:10px 0 6px">مرحباً بك!</h1><p class="muted" style="margin:0">أدخل رقم موبايلك لتسجيل الدخول</p></div>' +
+      '  <div class="seg"><button data-ch="phone" class="on">رقم الموبايل</button><button data-ch="email">البريد الإلكتروني</button></div>' +
+      '  <div class="field" data-field="phone_number"><label id="idlabel">رقم الموبايل</label>' +
+      '    <div class="inwrap"><span class="ic" id="idicon">📞</span><input class="input" id="idin" type="tel" inputmode="tel" placeholder="مثال: 091234567" dir="ltr" autocomplete="tel" /></div>' +
+      '    <div class="err"></div></div>' +
+      '  <p class="muted center" style="font-size:13px;margin:-6px 0 16px" id="hint">سيتم إرسال رمز التحقق عبر SMS</p>' +
+      '  <button class="btn block" id="send">إرسال رمز التحقق</button>' +
       '</div>' +
-      '<button class="btn block" id="send">إرسال الرمز</button>' +
-      '<div class="note">خدمة رسمية لمركز دومينز. بإتمام التسجيل فأنت توافق على شروط الاستخدام.</div>' +
+      '<div class="center muted" style="font-size:12px;padding:14px 0">V 1.7.0 · دومينز</div>' +
       '</div>'
     );
-    const phone = node.querySelector('#phone');
-    const send = node.querySelector('#send');
-    try { phone.value = sessionStorage.getItem('dw_phone') || ''; } catch (e) {}
+    let channel = 'phone';
+    const idin = node.querySelector('#idin'), send = node.querySelector('#send');
+    const idlabel = node.querySelector('#idlabel'), idicon = node.querySelector('#idicon'), hint = node.querySelector('#hint');
+    const field = node.querySelector('[data-field]');
+    node.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+      channel = b.dataset.ch;
+      node.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b));
+      if (channel === 'email') { idlabel.textContent = 'البريد الإلكتروني'; idicon.textContent = '✉️'; idin.type = 'email'; idin.inputMode = 'email'; idin.placeholder = 'example@mail.com'; idin.dir = 'ltr'; hint.textContent = 'سيتم إرسال رمز التحقق إلى بريدك'; field.dataset.field = 'email'; }
+      else { idlabel.textContent = 'رقم الموبايل'; idicon.textContent = '📞'; idin.type = 'tel'; idin.inputMode = 'tel'; idin.placeholder = 'مثال: 091234567'; hint.textContent = 'سيتم إرسال رمز التحقق عبر SMS'; field.dataset.field = 'phone_number'; }
+      idin.value = '';
+    }));
+    try { idin.value = sessionStorage.getItem('dw_id') || ''; } catch (e) {}
     send.addEventListener('click', async () => {
-      const raw = phone.value.trim();
-      if (!raw) { showErrors({ phone_number: ['أدخل رقم الهاتف'] }); return; }
-      showErrors(null);
-      btnLoading(send, true);
-      const r = await Api.sendCode(raw);
+      const raw = idin.value.trim();
+      if (!raw) { showErrors({ [field.dataset.field]: ['أدخل ' + (channel === 'email' ? 'البريد' : 'الرقم')] }); return; }
+      showErrors(null); btnLoading(send, true);
+      const r = await Api.sendCode(raw, channel);
       btnLoading(send, false);
       if (r.ok) {
-        try { sessionStorage.setItem('dw_phone', Api.normalizePhone(raw)); } catch (e) {}
-        toast('تم إرسال الرمز', 'ok');
-        go('#/otp');
+        try { sessionStorage.setItem('dw_id', channel === 'email' ? raw : Api.normalizePhone(raw)); sessionStorage.setItem('dw_ch', channel); } catch (e) {}
+        toast('تم إرسال الرمز', 'ok'); go('#/otp');
       } else if (r.errors) { showErrors(r.errors); }
       else { toast(r.message || 'تعذّر إرسال الرمز', 'err'); }
     });
-    phone.addEventListener('keydown', e => { if (e.key === 'Enter') send.click(); });
+    idin.addEventListener('keydown', e => { if (e.key === 'Enter') send.click(); });
     render(node);
-    setTimeout(() => phone.focus(), 100);
+    setTimeout(() => idin.focus(), 100);
   }
 
   /* ---------- شاشة الرمز ---------- */
   function screenOtp() {
-    let phone = '';
-    try { phone = sessionStorage.getItem('dw_phone') || ''; } catch (e) {}
+    let phone = '', channel = 'phone';
+    try { phone = sessionStorage.getItem('dw_id') || ''; channel = sessionStorage.getItem('dw_ch') || 'phone'; } catch (e) {}
     if (!phone) { go('#/login'); return; }
     const node = el(
       '<div class="screen">' + brandTop +
@@ -101,7 +109,7 @@
       if (!c) { showErrors({ code: ['أدخل الرمز'] }); return; }
       showErrors(null);
       btnLoading(verify, true);
-      const r = await Api.verifyCode(phone, c);
+      const r = await Api.verifyCode(phone, c, channel);
       btnLoading(verify, false);
       if (r.ok) {
         const d = r.data || {};
@@ -126,7 +134,7 @@
     resend.addEventListener('click', async () => {
       if (resend.disabled) return;
       resend.disabled = true;
-      const r = await Api.resendCode(phone);
+      const r = await Api.resendCode(phone, channel);
       if (r.ok) { toast('أُعيد إرسال الرمز', 'ok'); } else { toast(r.message || 'تعذّرت إعادة الإرسال', 'err'); }
       left = 30; cd && (resend.innerHTML = 'إعادة الإرسال خلال <span id="cd">30</span> ثانية');
     });
@@ -135,28 +143,69 @@
     setTimeout(() => code.focus(), 100);
   }
 
-  /* ---------- الشاشة الرئيسية ---------- */
+  /* ---------- شريط التنقّل السفلي ---------- */
+  function bottomNav(active) {
+    const items = [
+      ['home', '#/', '🏠', 'الرئيسية'],
+      ['bookings', '#/bookings', '🗓️', 'مشاركاتي'],
+      ['qr', '#/qr', '▣', ''],
+      ['settings', '#/settings', '⚙️', 'الإعدادات'],
+      ['profile', '#/profile', '👤', 'حسابي'],
+    ];
+    const nav = el('<div class="bottomnav"></div>');
+    items.forEach(([key, hash, ic, label]) => {
+      if (key === 'qr') {
+        const b = el('<button class="navitem qr"><span class="qrbtn">▣</span></button>');
+        b.addEventListener('click', () => go('#/qr'));
+        nav.appendChild(b);
+      } else {
+        const b = el('<button class="navitem' + (active === key ? ' active' : '') + '"><span class="ic">' + ic + '</span><span>' + label + '</span></button>');
+        b.addEventListener('click', () => go(hash));
+        nav.appendChild(b);
+      }
+    });
+    return nav;
+  }
+
+  /* ---------- الشاشة الرئيسية (مطابقة للتطبيق) ---------- */
   function screenHome() {
     const p = Api.getProfile();
-    const name = (p.first_name || p.full_name || '') ? ('مرحباً ' + (p.first_name || p.full_name)) : 'مرحباً بك';
+    const fname = p.first_name || p.full_name || '';
+    const uni = [p.university, p.faculty].filter(Boolean).join(' - ');
     const node = el(
-      '<div class="screen">' +
-      '<div class="brand" style="padding-top:14px"><img src="icons/logo.png" alt="Domains" /><h1>دومينز</h1></div>' +
-      '<h2 class="title">' + name + '</h2>' +
-      '<p class="sub">اختر الخدمة</p>' +
-      '<div class="card full" data-nav="#/qr" style="background:linear-gradient(135deg,var(--accent),#4f8ef7);border:none"><div class="ico">📲</div><h3 style="color:#fff">رمز الدخول (QR)</h3></div>' +
-      '<div class="grid">' +
-      '  <div class="card" data-nav="#/study-zone"><div class="ico">📚</div><h3>حجز منطقة الدراسة</h3></div>' +
-      '  <div class="card" data-nav="#/bookings"><div class="ico">🎟️</div><h3>حجوزاتي</h3></div>' +
-      '  <div class="card" data-nav="#/events"><div class="ico">📅</div><h3>الفعاليات والورش</h3></div>' +
-      '  <div class="card" data-nav="#/profile"><div class="ico">👤</div><h3>ملفي الشخصي</h3></div>' +
-      '</div>' +
-      '<div class="center mt"><button class="btn secondary" id="settings">⚙️ الإعدادات</button></div>' +
-      '</div>'
+      '<div class="page">' +
+      '<div class="appbar"><div class="bell" id="bell">🔔<span class="badge">99+</span></div>' +
+      '  <h1>مرحباً بك! ' + (fname || '') + ' 👋</h1>' + (uni ? '<div class="sub">' + uni + '</div>' : '') + '</div>' +
+      '<div class="pagepad">' +
+      '  <div class="hall"><h3>📖 حالة القاعة</h3><span class="badge" id="hallbadge" style="background:var(--surface-2);color:var(--muted)">…</span></div>' +
+      '  <div class="bigcard">' +
+      '    <div class="toprow"><div class="bal" id="bal">—<small>الرصيد المتبقّي</small></div><button class="link" data-nav="#/tokens">سجل التوكِنز ›</button></div>' +
+      '    <button class="btn block" style="margin-top:14px" data-nav="#/study-zone">📅 احجز مكانك الآن</button>' +
+      '  </div>' +
+      '  <div class="qa-title">الوصول السريع</div>' +
+      '  <div class="qa">' +
+      '    <div class="card" data-nav="#/events"><div class="ico">🎓</div><h3>الورشات التدريبية</h3></div>' +
+      '    <div class="card" data-nav="#/events"><div class="ico">📅</div><h3>الفعاليات</h3></div>' +
+      '    <div class="card" data-nav="#/events"><div class="ico">💼</div><h3>المشاريع</h3></div>' +
+      '    <div class="card" data-nav="#/events"><div class="ico">❤️</div><h3>الأنشطة التطوعية</h3></div>' +
+      '  </div>' +
+      '</div></div>'
     );
     node.querySelectorAll('[data-nav]').forEach(c => c.addEventListener('click', () => go(c.dataset.nav)));
-    node.querySelector('#settings').addEventListener('click', () => go('#/settings'));
+    node.querySelector('#bell').addEventListener('click', () => go('#/notifications'));
     render(node);
+    app.appendChild(bottomNav('home'));
+    // الرصيد وحالة القاعة
+    Api.szTokens().then(r => { if (r.ok && r.data && r.data.stats) node.querySelector('#bal').innerHTML = r.data.stats.current_balance_tokens + ' توكِنز<small>الرصيد المتبقّي</small>'; });
+    Api.szTimeline().then(r => {
+      if (!r.ok || !r.data) return;
+      const leg = (r.data.legend || []).reduce((m, x) => (m[x.status] = x, m), {});
+      const sel = (r.data.slots || []).find(s => s.is_selectable) || (r.data.slots || [])[0];
+      const st = sel && leg[sel.status];
+      const badge = node.querySelector('#hallbadge');
+      if (st) { badge.textContent = st.label; badge.style.background = (st.color || '#888') + '22'; badge.style.color = st.color || 'var(--muted)'; }
+      else if (r.data.is_closed) { badge.textContent = 'مغلقة الآن'; }
+    });
   }
 
   /* ---------- صفحة قيد الإنشاء (مؤقتة حتى ربط الحجز الحيّ) ---------- */
@@ -483,7 +532,7 @@
       rows.forEach(([k, v]) => tbl.appendChild(el('<div class="pf-row"><span class="pf-k">' + k + '</span><span class="pf-v" dir="auto">' + v + '</span></div>')));
       body.appendChild(tbl);
       const lo = el('<button class="btn secondary block mt" id="logout">تسجيل الخروج</button>');
-      lo.addEventListener('click', async () => { try { await Api.logout(); } catch (e) {} Api.clearTokens(); try { sessionStorage.removeItem('dw_phone'); } catch (e) {} go('#/login'); });
+      lo.addEventListener('click', async () => { try { await Api.logout(); } catch (e) {} Api.clearTokens(); try { sessionStorage.removeItem('dw_id'); } catch (e) {} go('#/login'); });
       body.appendChild(lo);
     });
   }
@@ -594,7 +643,7 @@
     );
     node.querySelector('#back').addEventListener('click', () => go('#/'));
     node.querySelectorAll('[data-nav]').forEach(x => x.addEventListener('click', () => go(x.dataset.nav)));
-    node.querySelector('#logout').addEventListener('click', async () => { try { await Api.logout(); } catch (e) {} Api.clearTokens(); try { sessionStorage.removeItem('dw_phone'); } catch (e) {} go('#/login'); });
+    node.querySelector('#logout').addEventListener('click', async () => { try { await Api.logout(); } catch (e) {} Api.clearTokens(); try { sessionStorage.removeItem('dw_id'); } catch (e) {} go('#/login'); });
     const del = node.querySelector('#del');
     let armed = false;
     del.addEventListener('click', async () => {
