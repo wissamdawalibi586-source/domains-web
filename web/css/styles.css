@@ -1,12 +1,12 @@
 :root {
-  --bg: #0f1420;
-  --surface: #171e2e;
-  --surface-2: #1f2838;
-  --line: #2b3548;
-  --text: #eef2f8;
-  --muted: #9aa7bd;
-  --accent: #3dd6c4;
-  --accent-2: #2b9bf0;
+  --bg: #0e1020;
+  --surface: #171a2e;
+  --surface-2: #1f2440;
+  --line: #2c3254;
+  --text: #eef0f8;
+  --muted: #9aa0bd;
+  --accent: #6c5ce7;        /* نيلي التطبيق */
+  --accent-2: #55bee5;      /* سماوي التطبيق */
   --danger: #ff6b6b;
   --ok: #4ad991;
   --radius: 16px;
@@ -92,8 +92,8 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
   min-height: var(--tap);
   border: none;
   border-radius: var(--radius);
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  color: #04121a;
+  background: linear-gradient(135deg, var(--accent), #4f8ef7);
+  color: #ffffff;
   font-size: 16.5px;
   font-weight: 700;
   font-family: inherit;
@@ -114,7 +114,7 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .row > * { flex: 1; }
 
 /* سبينر */
-.spin { width: 20px; height: 20px; border: 2.5px solid rgba(0,0,0,.25); border-top-color: #04121a; border-radius: 50%; animation: rot .7s linear infinite; }
+.spin { width: 20px; height: 20px; border: 2.5px solid rgba(255,255,255,.3); border-top-color: #ffffff; border-radius: 50%; animation: rot .7s linear infinite; }
 .btn.secondary .spin, .btn.ghost .spin { border-color: rgba(255,255,255,.2); border-top-color: var(--accent); }
 @keyframes rot { to { transform: rotate(360deg); } }
 
@@ -195,3 +195,21 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .empty { text-align: center; padding: 40px 10px; color: var(--muted); }
 .empty .ico { font-size: 46px; margin-bottom: 10px; }
 .legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-left: 6px; vertical-align: middle; }
+
+/* رمز الدخول QR */
+.qrcard { background: #fff; border-radius: 18px; padding: 18px; width: 240px; max-width: 72%; margin: 18px auto; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+.qrcard svg, .qrcard img { display: block; width: 100%; height: auto; }
+.qrcode-txt { text-align: center; color: var(--muted); font-size: 14px; margin: 6px 0 20px; }
+.qrcode-txt b { color: var(--text); }
+
+/* الملف الشخصي */
+.pf-head { text-align: center; padding: 10px 0 20px; }
+.pf-av { width: 90px; height: 90px; border-radius: 50%; object-fit: cover; margin: 0 auto 12px; display: block; border: 2.5px solid var(--accent); }
+.pf-ph { background: var(--surface-2); color: var(--accent); font-size: 38px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.pf-name { font-size: 20px; font-weight: 700; }
+.pf-sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
+.pf-tbl { background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.pf-row { display: flex; justify-content: space-between; gap: 14px; padding: 13px 16px; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+.pf-row:last-child { border-bottom: none; }
+.pf-k { color: var(--muted); flex: 0 0 auto; }
+.pf-v { font-weight: 600; text-align: left; }

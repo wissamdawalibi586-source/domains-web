@@ -140,11 +140,12 @@
       '<div class="brand" style="padding-top:14px"><img src="icons/logo.png" alt="Domains" /><h1>دومينز</h1></div>' +
       '<h2 class="title">' + name + '</h2>' +
       '<p class="sub">اختر الخدمة</p>' +
+      '<div class="card full" data-nav="#/qr" style="background:linear-gradient(135deg,var(--accent),#4f8ef7);border:none"><div class="ico">📲</div><h3 style="color:#fff">رمز الدخول (QR)</h3></div>' +
       '<div class="grid">' +
       '  <div class="card" data-nav="#/study-zone"><div class="ico">📚</div><h3>حجز منطقة الدراسة</h3></div>' +
+      '  <div class="card" data-nav="#/bookings"><div class="ico">🎟️</div><h3>حجوزاتي</h3></div>' +
       '  <div class="card" data-nav="#/events"><div class="ico">📅</div><h3>الفعاليات والورش</h3></div>' +
       '  <div class="card" data-nav="#/profile"><div class="ico">👤</div><h3>ملفي الشخصي</h3></div>' +
-      '  <div class="card" data-nav="#/bookings"><div class="ico">🎟️</div><h3>حجوزاتي</h3></div>' +
       '</div>' +
       '<div class="center mt"><button class="btn ghost" id="logout">تسجيل الخروج</button></div>' +
       '</div>'
@@ -350,6 +351,95 @@
     });
   }
 
+  /* ---------- مولّد QR ---------- */
+  function renderQR(container, text) {
+    container.innerHTML = '';
+    try {
+      const q = qrcode(0, 'M');
+      q.addData(String(text));
+      q.make();
+      container.innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+      const svg = container.querySelector('svg');
+      if (svg) { svg.removeAttribute('width'); svg.removeAttribute('height'); svg.style.width = '100%'; svg.style.height = 'auto'; svg.style.display = 'block'; }
+      return true;
+    } catch (e) { container.textContent = 'تعذّر توليد الرمز'; return false; }
+  }
+
+  /* ---------- رمز الدخول (QR) ---------- */
+  function screenQr() {
+    const node = el(
+      '<div class="screen" style="padding:0">' +
+      '<div class="topbar"><button class="back" id="back">→</button><h2>رمز الدخول</h2></div>' +
+      '<div class="pagepad center" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>'
+    );
+    node.querySelector('#back').addEventListener('click', () => go('#/'));
+    render(node);
+    const body = node.querySelector('#body');
+
+    async function load() {
+      body.innerHTML = '<div class="loading-full" style="padding:30px 0"><div class="spin"></div></div>';
+      const r = await Api.szQrCode();
+      let payload = null, imageUrl = null;
+      if (r.ok && r.data) {
+        const d = r.data;
+        imageUrl = d.qr_image || d.image || d.image_url || d.qr_image_url || null;
+        payload = d.qr_code || d.qr || d.code || d.token || d.content || d.value || d.url || (typeof d === 'string' ? d : null);
+      }
+      let userCode = (Api.getProfile() || {}).user_code || null;
+      if (!payload && !imageUrl) {
+        if (!userCode) { const me = await Api.me(); if (me.ok && me.data) { userCode = me.data.user_code; Api.saveProfile(me.data); } }
+        payload = userCode;
+      }
+      body.innerHTML = '';
+      if (!payload && !imageUrl) {
+        body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر جلب رمز الدخول') + '</div>'));
+        return;
+      }
+      body.appendChild(el('<p class="sub center">أظهر هذا الرمز عند بوابة المركز ليُمسح عند الدخول.</p>'));
+      const card = el('<div class="qrcard"></div>');
+      body.appendChild(card);
+      if (imageUrl) { const img = el('<img alt="QR" />'); img.src = imageUrl; img.style.width = '100%'; card.appendChild(img); }
+      else { renderQR(card, payload); }
+      if (userCode) body.appendChild(el('<div class="qrcode-txt">كود العضو: <b dir="ltr">' + userCode + '</b></div>'));
+      const refresh = el('<button class="btn secondary block" id="rf">تحديث الرمز</button>');
+      refresh.addEventListener('click', load);
+      body.appendChild(refresh);
+    }
+    load();
+  }
+
+  /* ---------- الملف الشخصي ---------- */
+  function screenProfile() {
+    const node = el(
+      '<div class="screen" style="padding:0">' +
+      '<div class="topbar"><button class="back" id="back">→</button><h2>ملفي الشخصي</h2></div>' +
+      '<div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>'
+    );
+    node.querySelector('#back').addEventListener('click', () => go('#/'));
+    render(node);
+    const body = node.querySelector('#body');
+    Api.me().then(r => {
+      body.innerHTML = '';
+      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر تحميل الملف') + '</div>')); return; }
+      const d = r.data; Api.saveProfile(d);
+      const avatar = d.avatar ? ('<img class="pf-av" src="' + d.avatar + '" alt="" />') : '<div class="pf-av pf-ph">' + ((d.first_name || '؟')[0]) + '</div>';
+      body.appendChild(el('<div class="pf-head">' + avatar + '<div class="pf-name">' + (d.full_name || ((d.first_name || '') + ' ' + (d.last_name || ''))) + '</div>' + (d.user_type_label ? '<div class="pf-sub">' + d.user_type_label + '</div>' : '') + '</div>'));
+      const rows = [
+        ['كود العضو', d.user_code],
+        ['رقم الهاتف', d.phone_number],
+        ['الجنس', d.gender_label],
+        ['الحالة', d.marital_status_label],
+        ['العنوان', d.address],
+      ].filter(x => x[1]);
+      const tbl = el('<div class="pf-tbl"></div>');
+      rows.forEach(([k, v]) => tbl.appendChild(el('<div class="pf-row"><span class="pf-k">' + k + '</span><span class="pf-v" dir="auto">' + v + '</span></div>')));
+      body.appendChild(tbl);
+      const lo = el('<button class="btn secondary block mt" id="logout">تسجيل الخروج</button>');
+      lo.addEventListener('click', async () => { try { await Api.logout(); } catch (e) {} Api.clearTokens(); try { sessionStorage.removeItem('dw_phone'); } catch (e) {} go('#/login'); });
+      body.appendChild(lo);
+    });
+  }
+
   /* ---------- الموجّه ---------- */
   function route() {
     const h = location.hash || '#/';
@@ -362,7 +452,8 @@
       case '#/study-zone': screenStudyZone(); break;
       case '#/events': screenEvents(); break;
       case '#/bookings': screenBookings(); break;
-      case '#/profile': screenStub('ملفي الشخصي'); break;
+      case '#/qr': screenQr(); break;
+      case '#/profile': screenProfile(); break;
       default: authed ? screenHome() : screenLogin();
     }
   }

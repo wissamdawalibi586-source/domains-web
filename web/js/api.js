@@ -144,6 +144,7 @@
     szMyBookings: () => request('study-zone/bookings', { auth: true }),
     szBook: (startsAt, endsAt) => request('study-zone/bookings', { method: 'POST', auth: true, body: { starts_at: startsAt, ends_at: endsAt } }),
     szCancel: (id) => request('study-zone/bookings/' + id, { method: 'DELETE', auth: true }),
+    szQrCode: () => request('study-zone/qr-code', { auth: true }),
 
     /* ---------- الفعاليات ---------- */
     events: () => request('activity-events', { auth: true }),

@@ -1,9 +1,10 @@
 /* Service Worker — قشرة التطبيق فقط. لا نُخزّن طلبات الـ API. */
-const CACHE = "domains-web-v5";
+const CACHE = "domains-web-v6";
 const SHELL = [
   './',
   './index.html',
   './css/styles.css',
+  './js/qrcode.js',
   './js/api.js',
   './js/app.js',
   './manifest.webmanifest',

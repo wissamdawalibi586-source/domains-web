@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>دومينز — امسح للدخول</title>
+  <style>
+    :root { --ink:#0e1020; --accent:#6c5ce7; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:"Segoe UI",Tahoma,system-ui,Arial,sans-serif; background:#fff; color:var(--ink);
+           min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+    .poster { width:100%; max-width:420px; text-align:center; border:2px solid #e6e8f2; border-radius:28px; padding:34px 28px 40px;
+              background:linear-gradient(180deg,#fbfbff,#fff); box-shadow:0 20px 60px rgba(76,72,184,.12); }
+    .logo { width:88px; height:88px; border-radius:22px; margin:0 auto 14px; display:block; }
+    h1 { margin:0 0 4px; font-size:26px; }
+    .s { color:#6b7191; margin:0 0 22px; font-size:15px; }
+    .qr { background:#fff; border:1px solid #eef0f8; border-radius:20px; padding:18px; width:270px; max-width:80%; margin:0 auto 22px; }
+    .qr svg { display:block; width:100%; height:auto; }
+    .cta { font-size:19px; font-weight:800; color:var(--accent); margin:0 0 6px; }
+    .url { direction:ltr; color:#6b7191; font-size:14px; word-break:break-all; }
+    .steps { text-align:right; margin:22px auto 0; max-width:300px; color:#3a3f5a; font-size:14px; line-height:1.9; }
+    @media print { body{padding:0;} .poster{border:none;box-shadow:none;} }
+  </style>
+</head>
+<body>
+  <div class="poster">
+    <img class="logo" src="icons/logo.png" alt="دومينز" />
+    <h1>دومينز</h1>
+    <p class="s">إنشاء الحساب وحجز منطقة الدراسة</p>
+    <div class="qr" id="qr"></div>
+    <p class="cta">امسح الرمز للدخول 📲</p>
+    <p class="url">domains-web.onrender.com</p>
+    <div class="steps">
+      ١) افتح الكاميرا وامسح الرمز.<br>
+      ٢) سجّل برقم هاتفك ويصلك رمز عبر SMS.<br>
+      ٣) أضف الموقع إلى الشاشة الرئيسية ليعمل كتطبيق.
+    </div>
+  </div>
+  <script src="js/qrcode.js"></script>
+  <script>
+    (function () {
+      var url = 'https://domains-web.onrender.com';
+      var q = qrcode(0, 'M'); q.addData(url); q.make();
+      document.getElementById('qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 1, scalable: true });
+      var svg = document.querySelector('#qr svg'); if (svg) { svg.removeAttribute('width'); svg.removeAttribute('height'); }
+    })();
+  </script>
+</body>
+</html>
