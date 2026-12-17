@@ -886,6 +886,19 @@
     }
   }
 
+  // انتهاء الجلسة (دخول من جهاز آخر / توكِن منتهٍ) → إعادة لشاشة الدخول
+  let sessionEndedShown = false;
+  Api.setUnauthorizedHandler(() => {
+    if (sessionEndedShown) return;
+    if (location.hash === '#/login' || location.hash === '#/otp') return;
+    sessionEndedShown = true;
+    Api.clearTokens();
+    try { sessionStorage.removeItem('dw_id'); } catch (e) {}
+    toast('انتهت الجلسة (دخول من جهاز آخر). سجّل الدخول من جديد.', 'err');
+    go('#/login');
+    setTimeout(() => { sessionEndedShown = false; }, 3000);
+  });
+
   window.addEventListener('hashchange', route);
   window.addEventListener('DOMContentLoaded', route);
   if (document.readyState !== 'loading') route();

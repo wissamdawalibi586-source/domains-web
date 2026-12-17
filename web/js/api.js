@@ -98,8 +98,14 @@
       errorCode: json.error && json.error.error_code,
       raw: json,
     };
+    // انتهاء الجلسة (دخول من جهاز آخر / توكِن غير صالح)
+    if (auth && getToken() && res.status === 401 && typeof onUnauthorized === 'function') {
+      try { onUnauthorized(out); } catch (e) {}
+    }
     return out;
   }
+
+  let onUnauthorized = null;
 
   const Api = {
     BASE,
@@ -109,6 +115,7 @@
     saveProfile, getProfile,
     normalizePhone,
     request,
+    setUnauthorizedHandler: (fn) => { onUnauthorized = fn; },
 
     /* ---------- بيانات عامة (بدون توثيق) ---------- */
     governorates: () => request('locations/governorates'),
