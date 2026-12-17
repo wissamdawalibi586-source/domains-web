@@ -53,21 +53,22 @@
   }
 
   /* الطلب الأساسي. يعيد {ok, status, data, message, errors, raw} */
-  async function request(path, { method = 'GET', body = null, auth = false, lang } = {}) {
+  async function request(path, { method = 'GET', body = null, auth = false, lang, timeout = 20000 } = {}) {
+    const isForm = (typeof FormData !== 'undefined') && (body instanceof FormData);
     const headers = { 'Accept': 'application/json', 'Accept-Language': lang || getLang() };
-    if (body != null) headers['Content-Type'] = 'application/json';
+    if (body != null && !isForm) headers['Content-Type'] = 'application/json';
     if (auth) {
       const t = getToken();
       if (t) headers['Authorization'] = 'Bearer ' + t;
     }
     let res, json;
     const ctrl = ('AbortController' in global) ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeout) : null;
     try {
       res = await fetch(BASE + '/' + path.replace(/^\//, ''), {
         method,
         headers,
-        body: body != null ? JSON.stringify(body) : undefined,
+        body: body != null ? (isForm ? body : JSON.stringify(body)) : undefined,
         signal: ctrl ? ctrl.signal : undefined,
         cache: 'no-store',
       });
@@ -152,8 +153,17 @@
     myTrainings: () => request('activities/my-trainings', { auth: true }),
     sessionQr: () => request('activities/my-sessions/qr-code', { auth: true }),
 
+    /* ---------- enums التسجيل ---------- */
+    nationalities: () => request('locations/nationalities').then(r => r.ok ? r : request('nationalities')),
+    certificateTypes: () => request('certificate-types', { auth: true }).then(r => r.ok ? r : request('certificate-syllabuses', { auth: true })),
+    syllabusTypes: (certId) => request('syllabus-types' + (certId ? ('?certificate_type_id=' + certId) : ''), { auth: true }),
+    maxMark: (certId, sylId) => request('certificate-syllabuses/max-mark?certificate_type_id=' + (certId || '') + '&syllabus_type_id=' + (sylId || ''), { auth: true }),
+    universities: () => request('universities', { auth: true }),
+    faculties: (uniId) => request('faculties' + (uniId ? ('?university_id=' + uniId) : ''), { auth: true }),
+    facSpecializations: (facId) => request('faculties/' + facId + '/specializations', { auth: true }).then(r => r.ok ? r : request('specializations?faculty_id=' + facId, { auth: true })),
+
     /* ---------- إكمال الملف / الإشعارات / الإعدادات ---------- */
-    registerAcademic: (body) => request('auth/register-academic', { method: 'POST', auth: true, body }),
+    registerAcademic: (body) => request('auth/register-academic', { method: 'POST', auth: true, body, timeout: body instanceof FormData ? 60000 : 20000 }),
     notifications: () => request('notifications', { auth: true }),
     notificationsReadAll: () => request('notifications/mark-all-read', { method: 'POST', auth: true }),
     deleteAccount: () => request('auth/delete-account', { method: 'DELETE', auth: true }),
