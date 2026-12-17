@@ -354,12 +354,12 @@
   /* ---------- حجوزاتي ---------- */
   function screenBookings() {
     const node = el(
-      '<div class="screen" style="padding:0">' +
-      '<div class="topbar"><button class="back" id="back">→</button><h2>حجوزاتي</h2></div>' +
+      '<div class="page">' +
+      '<div class="appbar center"><h1>مشاركاتي</h1></div>' +
       '<div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>'
     );
-    node.querySelector('#back').addEventListener('click', () => go('#/'));
     render(node);
+    app.appendChild(bottomNav('bookings'));
     const body = node.querySelector('#body');
     load();
     function load() {
@@ -505,35 +505,83 @@
     load();
   }
 
-  /* ---------- الملف الشخصي ---------- */
+  /* ---------- الملف الشخصي (مطابق للتطبيق) ---------- */
+  function val(x) { return (x && typeof x === 'object') ? (x.name || x.label || x.title || '') : (x != null ? x : ''); }
   function screenProfile() {
     const node = el(
-      '<div class="screen" style="padding:0">' +
-      '<div class="topbar"><button class="back" id="back">→</button><h2>ملفي الشخصي</h2></div>' +
+      '<div class="page">' +
+      '<div class="appbar center"><h1>الحساب الشخصي</h1></div>' +
       '<div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>'
     );
-    node.querySelector('#back').addEventListener('click', () => go('#/'));
     render(node);
+    app.appendChild(bottomNav('profile'));
     const body = node.querySelector('#body');
     Api.me().then(r => {
       body.innerHTML = '';
       if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر تحميل الملف') + '</div>')); return; }
       const d = r.data; Api.saveProfile(d);
-      const avatar = d.avatar ? ('<img class="pf-av" src="' + d.avatar + '" alt="" />') : '<div class="pf-av pf-ph">' + ((d.first_name || '؟')[0]) + '</div>';
-      body.appendChild(el('<div class="pf-head">' + avatar + '<div class="pf-name">' + (d.full_name || ((d.first_name || '') + ' ' + (d.last_name || ''))) + '</div>' + (d.user_type_label ? '<div class="pf-sub">' + d.user_type_label + '</div>' : '') + '</div>'));
-      const rows = [
-        ['كود العضو', d.user_code],
-        ['رقم الهاتف', d.phone_number],
-        ['الجنس', d.gender_label],
-        ['الحالة', d.marital_status_label],
-        ['العنوان', d.address],
-      ].filter(x => x[1]);
-      const tbl = el('<div class="pf-tbl"></div>');
-      rows.forEach(([k, v]) => tbl.appendChild(el('<div class="pf-row"><span class="pf-k">' + k + '</span><span class="pf-v" dir="auto">' + v + '</span></div>')));
-      body.appendChild(tbl);
-      const lo = el('<button class="btn secondary block mt" id="logout">تسجيل الخروج</button>');
-      lo.addEventListener('click', async () => { try { await Api.logout(); } catch (e) {} Api.clearTokens(); try { sessionStorage.removeItem('dw_id'); } catch (e) {} go('#/login'); });
-      body.appendChild(lo);
+      const facYear = [val(d.faculty), (d.academic_year ? ('السنة ' + val(d.academic_year)) : '')].filter(Boolean).join(' - ');
+      const avatar = d.avatar ? ('<img class="pf-av" src="' + d.avatar + '" alt="" />') : '<div class="pf-av pf-ph">👤</div>';
+      const active = (d.is_active !== false && d.status !== 'inactive');
+      const head = el('<div class="pf-head">' + avatar +
+        '<div class="pf-name">' + (d.full_name || ((d.first_name || '') + ' ' + (d.last_name || ''))) + '</div>' +
+        (facYear ? '<div class="pf-sub">' + facYear + '</div>' : '') +
+        '<div class="chips-row">' +
+        (active ? '<span class="chip-badge ok">✅ مُفعّل</span>' : '<span class="chip-badge" style="background:rgba(245,166,35,.15);color:var(--amber)">⏳ قيد التفعيل</span>') +
+        (d.user_type_label ? '<span class="chip-badge teal">👤 ' + d.user_type_label + '</span>' : '') +
+        '</div></div>');
+      body.appendChild(head);
+
+      // بطاقة إضافة البريد (إن لم يوجد)
+      if (!d.email) {
+        const ec = el('<div class="bigcard" style="margin-bottom:16px"><div style="font-weight:800;margin-bottom:4px">أضف بريدك الإلكتروني</div><div class="muted" style="font-size:13.5px;margin-bottom:12px">أضف بريدًا إلكترونيًّا إلى حسابك لتتمكّن من تسجيل الدخول به.</div><button class="btn block" id="addemail">＋ إضافة البريد</button></div>');
+        ec.querySelector('#addemail').addEventListener('click', () => toast('إضافة البريد قريبًا', 'ok'));
+        body.appendChild(ec);
+      }
+
+      // بطاقتا النقاط والتوكِنز
+      const stats = el('<div class="grid" style="margin:0 0 14px"><div class="card"><div class="muted" style="font-size:12.5px">النقاط المكتسبة</div><div style="font-size:20px;font-weight:800;margin-top:4px" id="pts">' + (d.points != null ? d.points : 0) + ' نقطة</div></div><div class="card"><div class="muted" style="font-size:12.5px">رصيد التوكِنز</div><div style="font-size:20px;font-weight:800;color:var(--accent-2);margin-top:4px" id="tok">—</div></div></div>');
+      body.appendChild(stats);
+      Api.szTokens().then(t => { if (t.ok && t.data && t.data.stats) stats.querySelector('#tok').textContent = t.data.stats.current_balance_tokens + ' توكِنز'; });
+
+      // تبويبات
+      const tabs = el('<div class="tabs"><button class="on" data-t="info">معلومات الحساب</button><button data-t="badges">الشارات</button><button data-t="certs">الشهادات</button></div>');
+      body.appendChild(tabs);
+      const tabBody = el('<div id="tabbody"></div>');
+      body.appendChild(tabBody);
+
+      function infoRow(ic, k, v) { return '<div class="info-row"><span class="ic">' + ic + '</span><div><div class="k">' + k + '</div><div class="v" dir="auto">' + v + '</div></div></div>'; }
+      function renderInfo() {
+        const residence = val(d.governorate) || val(d.area) || d.address || '';
+        const basic = [
+          ['🛡️', 'الكود الشخصي', d.user_code],
+          ['🛡️', 'نوع الحساب', d.user_type_label],
+          ['📞', 'رقم الهاتف', d.phone_number],
+          ['📅', 'تاريخ الميلاد', d.birth_date],
+          ['📍', 'مكان الإقامة', residence],
+        ].filter(x => x[2]);
+        const academic = [
+          ['🏛️', 'اسم الجامعة', val(d.university)],
+          ['🏛️', 'الكلية', val(d.faculty)],
+          ['🏛️', 'القسم', val(d.specialization) || val(d.department)],
+          ['🏛️', 'السنة الدراسية', d.academic_year ? ('السنة ' + val(d.academic_year)) : ''],
+        ].filter(x => x[2]);
+        let h = '<div class="sec-head">المعلومات الأساسية</div>' + basic.map(x => infoRow(x[0], x[1], x[2])).join('');
+        if (academic.length) h += '<div class="sec-head">المعلومات الأكاديمية</div>' + academic.map(x => infoRow(x[0], x[1], x[2])).join('');
+        h += '<button class="btn secondary block mt" id="edit">✎ تعديل معلومات الحساب</button>';
+        h += '<button class="btn ghost block" id="logout2">تسجيل الخروج</button>';
+        tabBody.innerHTML = h;
+        tabBody.querySelector('#edit').addEventListener('click', () => go('#/edit-profile'));
+        tabBody.querySelector('#logout2').addEventListener('click', async () => { try { await Api.logout(); } catch (e) {} Api.clearTokens(); try { sessionStorage.removeItem('dw_id'); } catch (e) {} go('#/login'); });
+      }
+      function renderSoon(txt) { tabBody.innerHTML = '<div class="empty"><div class="ico">🏅</div>' + txt + '</div>'; }
+      renderInfo();
+      tabs.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+        tabs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+        if (b.dataset.t === 'info') renderInfo();
+        else if (b.dataset.t === 'badges') renderSoon('الشارات قريبًا.');
+        else renderSoon('الشهادات قريبًا.');
+      }));
     });
   }
 
@@ -630,18 +678,19 @@
   /* ---------- الإعدادات ---------- */
   function screenSettings() {
     const node = el(
-      '<div class="screen" style="padding:0">' +
-      '<div class="topbar"><button class="back" id="back">→</button><h2>الإعدادات</h2></div>' +
+      '<div class="page">' +
+      '<div class="appbar center"><h1>الإعدادات</h1></div>' +
       '<div class="pagepad">' +
       '  <div class="set-item" data-nav="#/profile"><span>👤 ملفي الشخصي</span><span class="chev">›</span></div>' +
       '  <div class="set-item" data-nav="#/notifications"><span>🔔 الإشعارات</span><span class="chev">›</span></div>' +
+      '  <div class="set-item" data-nav="#/about"><span>ℹ️ عن التطبيق والمركز</span><span class="chev">›</span></div>' +
+      '  <div class="set-item" data-nav="#/terms"><span>📄 الشروط والخصوصية</span><span class="chev">›</span></div>' +
       '  <a class="set-item" href="android.html" target="_blank"><span>🤖 تطبيق الأندرويد</span><span class="chev">›</span></a>' +
       '  <div class="set-item" id="logout"><span>🚪 تسجيل الخروج</span><span class="chev">›</span></div>' +
       '  <div class="set-item danger" id="del"><span>🗑️ حذف الحساب</span><span class="chev">›</span></div>' +
       '  <div class="ver-line">دومينز ويب — الإصدار 1.0</div>' +
       '</div></div>'
     );
-    node.querySelector('#back').addEventListener('click', () => go('#/'));
     node.querySelectorAll('[data-nav]').forEach(x => x.addEventListener('click', () => go(x.dataset.nav)));
     node.querySelector('#logout').addEventListener('click', async () => { try { await Api.logout(); } catch (e) {} Api.clearTokens(); try { sessionStorage.removeItem('dw_id'); } catch (e) {} go('#/login'); });
     const del = node.querySelector('#del');
@@ -653,7 +702,42 @@
       else { toast(r.message || 'تعذّر حذف الحساب', 'err'); armed = false; del.querySelector('span').textContent = '🗑️ حذف الحساب'; }
     });
     render(node);
+    app.appendChild(bottomNav('settings'));
   }
+
+  /* ---------- صفحة ثابتة عامة (عن/شروط) ---------- */
+  function screenStaticPage(title, endpoints) {
+    const node = el(
+      '<div class="page"><div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">' + title + '</h1></div>' +
+      '<div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>'
+    );
+    node.querySelector('#back').addEventListener('click', () => history.back());
+    render(node);
+    app.appendChild(bottomNav('settings'));
+    const body = node.querySelector('#body');
+    (async () => {
+      const sections = [];
+      for (const ep of endpoints) {
+        const r = await Api.request(ep.path, { auth: true });
+        if (r.ok && r.data) {
+          const d = r.data;
+          let text = (typeof d === 'string') ? d : (d.content || d.body || d.text || d.description || d.value || '');
+          if (!text && Array.isArray(d)) text = d.map(x => (x.title ? ('• ' + x.title) : '') + (x.content || x.body || '')).join('\n\n');
+          if (text) sections.push([ep.label, String(text)]);
+        }
+      }
+      body.innerHTML = '';
+      if (!sections.length) { body.appendChild(el('<div class="empty"><div class="ico">📄</div>لا يوجد محتوى متاح حاليًا.</div>')); return; }
+      sections.forEach(([lbl, txt]) => {
+        if (lbl) body.appendChild(el('<div class="sec-head">' + lbl + '</div>'));
+        const box = el('<div class="note" style="white-space:pre-wrap;line-height:1.9"></div>');
+        box.textContent = txt.replace(/<[^>]+>/g, '');
+        body.appendChild(box);
+      });
+    })();
+  }
+  function screenAbout() { screenStaticPage('عن التطبيق والمركز', [{ path: 'settings/about-app', label: 'عن التطبيق' }, { path: 'about-app', label: '' }, { path: 'settings/about-organization', label: 'عن المركز' }, { path: 'about-organization', label: '' }]); }
+  function screenTerms() { screenStaticPage('الشروط والخصوصية', [{ path: 'settings/terms-of-service', label: 'شروط الاستخدام' }, { path: 'terms-of-service', label: '' }, { path: 'settings/privacy-policy', label: 'سياسة الخصوصية' }, { path: 'privacy-policy', label: '' }, { path: 'settings/study-zone-terms', label: 'شروط منطقة الدراسة' }, { path: 'study-zone-terms', label: '' }]); }
 
   /* ---------- الموجّه ---------- */
   function route() {
@@ -670,8 +754,11 @@
       case '#/qr': screenQr(); break;
       case '#/profile': screenProfile(); break;
       case '#/complete-profile': authed ? screenCompleteProfile() : screenLogin(); break;
+      case '#/edit-profile': authed ? screenStub('تعديل معلومات الحساب') : screenLogin(); break;
       case '#/notifications': screenNotifications(); break;
       case '#/settings': screenSettings(); break;
+      case '#/about': authed ? screenAbout() : screenLogin(); break;
+      case '#/terms': authed ? screenTerms() : screenLogin(); break;
       case '#/debug': authed ? screenDebug() : screenLogin(); break;
       default: authed ? screenHome() : screenLogin();
     }
