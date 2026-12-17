@@ -146,8 +146,11 @@
     szCancel: (id) => request('study-zone/bookings/' + id, { method: 'DELETE', auth: true }),
     szQrCode: () => request('study-zone/qr-code', { auth: true }),
 
-    /* ---------- الفعاليات ---------- */
+    /* ---------- الفعاليات والأنشطة ---------- */
     events: () => request('activity-events', { auth: true }),
+    mySessions: () => request('activities/my-sessions', { auth: true }),
+    myTrainings: () => request('activities/my-trainings', { auth: true }),
+    sessionQr: () => request('activities/my-sessions/qr-code', { auth: true }),
 
     /* ---------- إكمال الملف / الإشعارات / الإعدادات ---------- */
     registerAcademic: (body) => request('auth/register-academic', { method: 'POST', auth: true, body }),

@@ -238,10 +238,12 @@
   /* ---------- حجز منطقة الدراسة ---------- */
   function screenStudyZone() {
     const node = el(
-      '<div class="screen" style="padding:0">' +
-      '<div class="topbar"><button class="back" id="back">→</button><h2>حجز منطقة الدراسة</h2></div>' +
+      '<div class="page">' +
+      '<div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">حجز منطقة الدراسة</h1>' +
+      '  <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px;background:rgba(255,255,255,.12);border-radius:14px;padding:12px 14px">' +
+      '    <span style="font-size:13px;opacity:.9">رصيدك من التوكِنز</span><span style="font-size:20px;font-weight:800" id="bal">—</span></div>' +
+      '</div>' +
       '<div class="pagepad">' +
-      '  <div class="balance"><div><div class="l">رصيدك من التوكِنز</div></div><div class="n" id="bal">—</div></div>' +
       '  <div class="days" id="days"></div>' +
       '  <div id="body"></div>' +
       '</div></div>'
@@ -351,24 +353,47 @@
     loadTimeline();
   }
 
-  /* ---------- حجوزاتي ---------- */
+  /* ---------- مشاركاتي (حجز الدراسة / جلساتي / تدريباتي) ---------- */
   function screenBookings() {
     const node = el(
       '<div class="page">' +
       '<div class="appbar center"><h1>مشاركاتي</h1></div>' +
-      '<div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>'
+      '<div class="pagepad">' +
+      '  <div class="tabs"><button class="on" data-t="study">حجز الدراسة</button><button data-t="sessions">جلساتي</button><button data-t="trainings">تدريباتي</button></div>' +
+      '  <div id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div>' +
+      '</div></div>'
     );
     render(node);
     app.appendChild(bottomNav('bookings'));
     const body = node.querySelector('#body');
-    load();
-    function load() {
-      body.innerHTML = '<div class="loading-full" style="padding:30px 0"><div class="spin"></div></div>';
-      Api.szMyBookings().then(r => {
+    const tabs = node.querySelectorAll('.tabs button');
+    tabs.forEach(b => b.addEventListener('click', () => { tabs.forEach(x => x.classList.toggle('on', x === b)); loadTab(b.dataset.t); }));
+    function spinner() { body.innerHTML = '<div class="loading-full" style="padding:30px 0"><div class="spin"></div></div>'; }
+    function empty(ic, t) { body.innerHTML = ''; body.appendChild(el('<div class="empty"><div class="ico">' + ic + '</div>' + t + '</div>')); }
+    function loadTab(t) {
+      spinner();
+      if (t === 'study') return loadStudy();
+      const fn = t === 'sessions' ? Api.mySessions : Api.myTrainings;
+      fn().then(r => {
+        const list = (r.data && (r.data.data || r.data.sessions || r.data.trainings || r.data)) || [];
+        if (!r.ok) return empty('⚠️', r.message || 'تعذّر التحميل');
+        if (!Array.isArray(list) || !list.length) return empty(t === 'sessions' ? '🎓' : '📘', t === 'sessions' ? 'لا توجد جلسات.' : 'لا توجد تدريبات.');
         body.innerHTML = '';
+        list.forEach(s => {
+          const title = s.title || s.name || s.activity_name || (s.activity && s.activity.name) || (t === 'sessions' ? 'جلسة' : 'تدريب');
+          const when = s.date || s.starts_at_label || s.starts_at || s.time || '';
+          const status = s.status_label || s.status || '';
+          const color = s.status_color || 'var(--accent)';
+          body.appendChild(el('<div class="bk"><div class="when">' + title + '</div>' + (when ? '<div class="meta">' + when + '</div>' : '') + (status ? '<span class="tag" style="background:' + color + '22;color:' + color + '">' + status + '</span>' : '') + '</div>'));
+        });
+      });
+    }
+    function loadStudy() {
+      Api.szMyBookings().then(r => {
         const list = (r.data && (r.data.bookings || r.data)) || [];
-        if (!r.ok) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
-        if (!list.length) { body.appendChild(el('<div class="empty"><div class="ico">🎟️</div>لا توجد حجوزات بعد.<br>احجز وقتك من منطقة الدراسة.</div>')); return; }
+        if (!r.ok) return empty('⚠️', r.message || 'تعذّر التحميل');
+        if (!list.length) return empty('🎟️', 'لا توجد حجوزات بعد.<br>احجز وقتك من منطقة الدراسة.');
+        body.innerHTML = '';
         list.forEach(b => {
           const when = (b.starts_at_label || b.starts_at || '') + ' — ' + (b.ends_at_label || b.ends_at_short || b.ends_at || '');
           const status = b.status_label || b.status || '';
@@ -382,7 +407,7 @@
               if (!armed) { armed = true; cb.textContent = 'اضغط للتأكيد'; setTimeout(() => { if (cb) { armed = false; cb.textContent = 'إلغاء الحجز'; } }, 4000); return; }
               btnLoading(cb, true);
               const rr = await Api.szCancel(b.id);
-              if (rr.ok) { toast('تم إلغاء الحجز', 'ok'); load(); }
+              if (rr.ok) { toast('تم إلغاء الحجز', 'ok'); loadStudy(); }
               else { btnLoading(cb, false); cb.textContent = 'إلغاء الحجز'; armed = false; toast(rr.message || 'تعذّر الإلغاء', 'err'); }
             });
             card.appendChild(cb);
@@ -391,6 +416,7 @@
         });
       });
     }
+    loadTab('study');
   }
 
   /* ---------- الفعاليات ---------- */
@@ -653,26 +679,35 @@
   /* ---------- الإشعارات ---------- */
   function screenNotifications() {
     const node = el(
-      '<div class="screen" style="padding:0">' +
-      '<div class="topbar"><button class="back" id="back">→</button><h2>الإشعارات</h2></div>' +
-      '<div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>'
+      '<div class="page">' +
+      '<div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">الإشعارات</h1></div>' +
+      '<div class="pagepad"><div class="center" style="margin-bottom:10px"><button class="btn ghost" id="markall" style="min-height:40px">✓ تحديد الكل كمقروء</button></div>' +
+      '<div id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div></div>'
     );
-    node.querySelector('#back').addEventListener('click', () => go('#/'));
+    node.querySelector('#back').addEventListener('click', () => history.back());
     render(node);
     const body = node.querySelector('#body');
-    Api.notifications().then(r => {
-      body.innerHTML = '';
-      const list = (r.data && (r.data.notifications || r.data.data || r.data)) || [];
-      if (!r.ok) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
-      if (!Array.isArray(list) || !list.length) { body.appendChild(el('<div class="empty"><div class="ico">🔔</div>لا توجد إشعارات.</div>')); return; }
-      list.forEach(n => {
-        const title = n.title || n.data && n.data.title || 'إشعار';
-        const text = n.body || n.message || n.content || (n.data && n.data.body) || '';
-        const time = n.created_at_label || n.created_at || n.time || '';
-        const unread = n.read_at ? '' : ' style="border-right:3px solid var(--accent)"';
-        body.appendChild(el('<div class="bk"' + unread + '><div class="when">' + title + '</div>' + (text ? '<div class="meta">' + text + '</div>' : '') + (time ? '<div class="meta" style="opacity:.7">' + time + '</div>' : '') + '</div>'));
-      });
+    node.querySelector('#markall').addEventListener('click', async () => {
+      const r = await Api.notificationsReadAll();
+      if (r.ok) { toast('تم تحديد الكل كمقروء', 'ok'); load(); } else { toast(r.message || 'تعذّر التنفيذ', 'err'); }
     });
+    function load() {
+      body.innerHTML = '<div class="loading-full" style="padding:30px 0"><div class="spin"></div></div>';
+      Api.notifications().then(r => {
+        body.innerHTML = '';
+        const list = (r.data && (r.data.notifications || r.data.data || r.data)) || [];
+        if (!r.ok) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
+        if (!Array.isArray(list) || !list.length) { body.appendChild(el('<div class="empty"><div class="ico">🔔</div>لا توجد إشعارات.</div>')); return; }
+        list.forEach(n => {
+          const title = n.title || (n.data && n.data.title) || 'إشعار';
+          const text = n.body || n.message || n.content || (n.data && n.data.body) || '';
+          const time = n.created_at_label || n.created_at || n.time || '';
+          const unread = n.read_at ? '' : ' style="border-right:3px solid var(--accent)"';
+          body.appendChild(el('<div class="bk"' + unread + '><div class="when">' + title + '</div>' + (text ? '<div class="meta">' + text + '</div>' : '') + (time ? '<div class="meta" style="opacity:.7">' + time + '</div>' : '') + '</div>'));
+        });
+      });
+    }
+    load();
   }
 
   /* ---------- الإعدادات ---------- */
