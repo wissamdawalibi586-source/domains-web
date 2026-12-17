@@ -308,7 +308,10 @@
     function loadTimeline() {
       bodyEl.innerHTML = '<div class="loading-full" style="padding:30px 0"><div class="spin"></div></div>';
       Api.szTimeline(state.date).then(r => {
-        if (!r.ok) { bodyEl.innerHTML = ''; bodyEl.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر تحميل الأوقات') + '</div>')); return; }
+        if (!r.ok) {
+          if (needsTerms(r)) { bodyEl.innerHTML = ''; bodyEl.appendChild(el('<div class="empty"><div class="ico">📄</div>يلزم الموافقة على الشروط أولاً.</div>')); termsFlow(() => { Api.szTokens().then(t => { if (t.ok && t.data && t.data.stats) balEl.textContent = t.data.stats.current_balance_tokens; }); loadTimeline(); }); return; }
+          bodyEl.innerHTML = ''; bodyEl.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر تحميل الأوقات') + '</div>')); return;
+        }
         renderDay(r.data || {});
       });
     }

@@ -155,7 +155,13 @@
     szQrCode: () => request('study-zone/qr-code', { auth: true }),
     szTermsText: () => request('settings/study-zone-terms', { auth: true }),
     bookingTermsText: () => request('study-zone/bookings/terms', { auth: true }),
-    acceptTerms: () => request('settings/accept-terms', { auth: true }),
+    // تسجيل الموافقة: تحديث الملف بالحقل accepted_terms (ونُجرّب نقطة settings احتياطًا)
+    acceptTerms: async () => {
+      const flags = { accepted_terms: true, agree_terms: true, terms_accepted: true, agreed_terms: true };
+      let r = await request('profile/academic', { method: 'PUT', auth: true, body: flags });
+      if (!r.ok) { const r2 = await request('settings/accept-terms', { auth: true }); if (r2.ok) r = r2; }
+      return r;
+    },
 
     /* ---------- الفعاليات والأنشطة ---------- */
     events: () => request('activity-events', { auth: true }),
