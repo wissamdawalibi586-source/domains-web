@@ -153,6 +153,9 @@
     szBook: (startsAt, endsAt) => request('study-zone/bookings', { method: 'POST', auth: true, body: { starts_at: startsAt, ends_at: endsAt } }),
     szCancel: (id) => request('study-zone/bookings/' + id, { method: 'DELETE', auth: true }),
     szQrCode: () => request('study-zone/qr-code', { auth: true }),
+    szTermsText: () => request('settings/study-zone-terms', { auth: true }),
+    bookingTermsText: () => request('study-zone/bookings/terms', { auth: true }),
+    acceptTerms: () => request('settings/accept-terms', { auth: true }),
 
     /* ---------- الفعاليات والأنشطة ---------- */
     events: () => request('activity-events', { auth: true }),

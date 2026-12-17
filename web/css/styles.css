@@ -294,3 +294,10 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .steps-bar span.on { background:#fff; }
 .wizard-nav { display:flex; gap:12px; margin-top:22px; }
 .wizard-nav .btn { flex:1; }
+
+/* نافذة منبثقة */
+.modal-wrap { position:fixed; inset:0; background:rgba(5,8,18,.7); display:flex; align-items:flex-end; justify-content:center; z-index:60; padding:0; }
+.modal { background:var(--surface); width:100%; max-width:var(--maxw); border-radius:22px 22px 0 0; border:1px solid var(--line); border-bottom:none; padding:20px; animation:up .25s ease; max-height:85vh; overflow:auto; }
+.modal-h { font-size:18px; font-weight:800; margin-bottom:12px; text-align:center; }
+.modal-b { margin-bottom:16px; }
+.modal-f { }

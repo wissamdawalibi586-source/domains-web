@@ -28,6 +28,41 @@
   function render(node) { app.innerHTML = ''; app.appendChild(node); }
   function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
 
+  /* نافذة منبثقة */
+  function closeModal() { const m = document.querySelector('.modal-wrap'); if (m) m.remove(); }
+  function modal(title, bodyHtml) {
+    closeModal();
+    const wrap = el('<div class="modal-wrap"><div class="modal"><div class="modal-h">' + title + '</div><div class="modal-b">' + bodyHtml + '</div><div class="modal-f"></div></div></div>');
+    wrap.addEventListener('click', e => { if (e.target === wrap) closeModal(); });
+    document.body.appendChild(wrap);
+    return wrap;
+  }
+
+  /* تدفّق الموافقة على الشروط ثم تنفيذ إجراء */
+  function termsFlow(onAccepted) {
+    const w = modal('الشروط والأحكام', '<div id="termsBody" class="muted" style="max-height:46vh;overflow:auto;white-space:pre-wrap;line-height:1.9;font-size:13.5px">جارِ تحميل الشروط…</div>');
+    const foot = w.querySelector('.modal-f');
+    foot.innerHTML = '<button class="btn secondary" id="tCancel" style="flex:1">إلغاء</button><button class="btn" id="tOk" style="flex:1">أوافق</button>';
+    foot.style.display = 'flex'; foot.style.gap = '10px';
+    const bodyEl = w.querySelector('#termsBody');
+    Promise.all([Api.szTermsText(), Api.bookingTermsText()]).then(([a, b]) => {
+      const txt = [a, b].map(r => {
+        if (!r.ok || !r.data) return '';
+        const d = r.data; return (typeof d === 'string') ? d : (d.content || d.body || d.text || d.description || '');
+      }).filter(Boolean).join('\n\n').replace(/<[^>]+>/g, '');
+      bodyEl.textContent = txt || 'بالموافقة أنت تقبل شروط وأحكام استخدام منطقة الدراسة ومنصة دومينز.';
+    });
+    w.querySelector('#tCancel').addEventListener('click', closeModal);
+    w.querySelector('#tOk').addEventListener('click', async () => {
+      const ok = w.querySelector('#tOk'); btnLoading(ok, true);
+      const r = await Api.acceptTerms();
+      btnLoading(ok, false);
+      if (r.ok) { closeModal(); toast('تمت الموافقة على الشروط', 'ok'); onAccepted(); }
+      else { toast(r.message || 'تعذّر تسجيل الموافقة', 'err'); }
+    });
+  }
+  function needsTerms(r) { return r && !r.ok && /terms|الشروط|conditions|accept the terms/i.test((r.message || '') + JSON.stringify(r.errors || '')); }
+
   const brandTop = '<div class="brand"><img src="icons/logo.png" alt="Domains" /><h1>دومينز</h1><p>إنشاء الحساب والحجز</p></div>';
 
   /* ---------- شاشة الدخول/التسجيل (مطابقة للتطبيق) ---------- */
@@ -337,15 +372,17 @@
           '</div>');
         endWrap.appendChild(box);
         const confirm = el('<button class="btn" id="confirm">تأكيد الحجز</button>');
-        confirm.addEventListener('click', async () => {
+        const starts = state.date + ' ' + hm(S) + ':00';
+        const ends = state.date + ' ' + hm(E) + ':00';
+        async function doBook() {
           btnLoading(confirm, true);
-          const starts = state.date + ' ' + hm(S) + ':00';
-          const ends = state.date + ' ' + hm(E) + ':00';
           const r = await Api.szBook(starts, ends);
           btnLoading(confirm, false);
-          if (r.ok) { toast('تم الحجز بنجاح ✅', 'ok'); go('#/bookings'); }
-          else { toast(r.message || (r.errors && Object.values(r.errors)[0][0]) || 'تعذّر الحجز', 'err'); }
-        });
+          if (r.ok) { toast('تم الحجز بنجاح ✅', 'ok'); go('#/bookings'); return; }
+          if (needsTerms(r)) { termsFlow(doBook); return; }
+          toast(r.message || (r.errors && Object.values(r.errors)[0][0]) || 'تعذّر الحجز', 'err');
+        }
+        confirm.addEventListener('click', doBook);
         endWrap.appendChild(confirm);
       }
     }
