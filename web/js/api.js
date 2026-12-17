@@ -148,6 +148,12 @@
 
     /* ---------- الفعاليات ---------- */
     events: () => request('activity-events', { auth: true }),
+
+    /* ---------- إكمال الملف / الإشعارات / الإعدادات ---------- */
+    registerAcademic: (body) => request('auth/register-academic', { method: 'POST', auth: true, body }),
+    notifications: () => request('notifications', { auth: true }),
+    notificationsReadAll: () => request('notifications/mark-all-read', { method: 'POST', auth: true }),
+    deleteAccount: () => request('auth/delete-account', { method: 'DELETE', auth: true }),
   };
 
   global.Api = Api;

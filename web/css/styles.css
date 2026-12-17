@@ -213,3 +213,10 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .pf-row:last-child { border-bottom: none; }
 .pf-k { color: var(--muted); flex: 0 0 auto; }
 .pf-v { font-weight: 600; text-align: left; }
+
+/* الإعدادات */
+.set-item { display: flex; align-items: center; justify-content: space-between; background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 15px 16px; margin-bottom: 12px; font-size: 15.5px; cursor: pointer; color: var(--text); text-decoration: none; }
+.set-item:active { background: var(--surface-2); }
+.set-item .chev { color: var(--muted); font-size: 20px; transform: scaleX(-1); }
+.set-item.danger { color: var(--danger); border-color: rgba(255,107,107,.3); }
+.ver-line { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 20px; }

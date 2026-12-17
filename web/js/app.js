@@ -108,10 +108,14 @@
         const access = d.access_token || d.token || (d.tokens && d.tokens.access_token);
         const refresh = d.refresh_token || (d.tokens && d.tokens.refresh_token);
         Api.setTokens(access, refresh);
-        if (d.user) Api.saveProfile(d.user);
         clearInterval(timer);
         toast('تم التحقق بنجاح', 'ok');
-        go('#/');
+        // تحقّق من اكتمال الملف: الحسابات الجديدة تُوجَّه لإكمال البيانات
+        let prof = d.user || null;
+        if (!prof || !prof.first_name) { const me = await Api.me(); if (me.ok && me.data) prof = me.data; }
+        if (prof) Api.saveProfile(prof);
+        if (!prof || !prof.first_name) go('#/complete-profile');
+        else go('#/');
       } else if (r.errors) { showErrors(r.errors); }
       else { toast(r.message || 'الرمز غير صحيح', 'err'); }
     }
@@ -147,17 +151,11 @@
       '  <div class="card" data-nav="#/events"><div class="ico">📅</div><h3>الفعاليات والورش</h3></div>' +
       '  <div class="card" data-nav="#/profile"><div class="ico">👤</div><h3>ملفي الشخصي</h3></div>' +
       '</div>' +
-      '<div class="center mt"><button class="btn ghost" id="logout">تسجيل الخروج</button></div>' +
+      '<div class="center mt"><button class="btn secondary" id="settings">⚙️ الإعدادات</button></div>' +
       '</div>'
     );
     node.querySelectorAll('[data-nav]').forEach(c => c.addEventListener('click', () => go(c.dataset.nav)));
-    node.querySelector('#logout').addEventListener('click', async () => {
-      try { await Api.logout(); } catch (e) {}
-      Api.clearTokens();
-      try { sessionStorage.removeItem('dw_phone'); } catch (e) {}
-      toast('تم تسجيل الخروج', 'ok');
-      go('#/login');
-    });
+    node.querySelector('#settings').addEventListener('click', () => go('#/settings'));
     render(node);
   }
 
@@ -314,19 +312,36 @@
     node.querySelector('#back').addEventListener('click', () => go('#/'));
     render(node);
     const body = node.querySelector('#body');
-    Api.szMyBookings().then(r => {
-      body.innerHTML = '';
-      const list = (r.data && (r.data.bookings || r.data)) || [];
-      if (!r.ok) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
-      if (!list.length) { body.appendChild(el('<div class="empty"><div class="ico">🎟️</div>لا توجد حجوزات بعد.<br>احجز وقتك من منطقة الدراسة.</div>')); return; }
-      list.forEach(b => {
-        const when = (b.starts_at_label || b.starts_at || '') + ' — ' + (b.ends_at_label || b.ends_at_short || b.ends_at || '');
-        const status = b.status_label || b.status || '';
-        const color = b.status_color || 'var(--surface-2)';
-        const card = el('<div class="bk"><div class="when">' + (b.date || '') + '</div><div class="meta">' + when + '</div>' + (status ? ('<span class="tag" style="background:' + color + '33;color:' + color + '">' + status + '</span>') : '') + '</div>');
-        body.appendChild(card);
+    load();
+    function load() {
+      body.innerHTML = '<div class="loading-full" style="padding:30px 0"><div class="spin"></div></div>';
+      Api.szMyBookings().then(r => {
+        body.innerHTML = '';
+        const list = (r.data && (r.data.bookings || r.data)) || [];
+        if (!r.ok) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
+        if (!list.length) { body.appendChild(el('<div class="empty"><div class="ico">🎟️</div>لا توجد حجوزات بعد.<br>احجز وقتك من منطقة الدراسة.</div>')); return; }
+        list.forEach(b => {
+          const when = (b.starts_at_label || b.starts_at || '') + ' — ' + (b.ends_at_label || b.ends_at_short || b.ends_at || '');
+          const status = b.status_label || b.status || '';
+          const color = b.status_color || 'var(--surface-2)';
+          const card = el('<div class="bk"><div class="when">' + (b.date || '') + '</div><div class="meta">' + when + '</div>' + (status ? ('<span class="tag" style="background:' + color + '33;color:' + color + '">' + status + '</span>') : '') + '</div>');
+          const canCancel = b.can_cancel !== false && b.is_cancellable !== false && (b.id != null) && !b.is_past && (b.status !== 'cancelled');
+          if (canCancel) {
+            const cb = el('<button class="btn ghost" style="min-height:40px;margin-top:6px">إلغاء الحجز</button>');
+            let armed = false;
+            cb.addEventListener('click', async () => {
+              if (!armed) { armed = true; cb.textContent = 'اضغط للتأكيد'; setTimeout(() => { if (cb) { armed = false; cb.textContent = 'إلغاء الحجز'; } }, 4000); return; }
+              btnLoading(cb, true);
+              const rr = await Api.szCancel(b.id);
+              if (rr.ok) { toast('تم إلغاء الحجز', 'ok'); load(); }
+              else { btnLoading(cb, false); cb.textContent = 'إلغاء الحجز'; armed = false; toast(rr.message || 'تعذّر الإلغاء', 'err'); }
+            });
+            card.appendChild(cb);
+          }
+          body.appendChild(card);
+        });
       });
-    });
+    }
   }
 
   /* ---------- الفعاليات ---------- */
@@ -440,6 +455,104 @@
     });
   }
 
+  /* ---------- إكمال الملف الشخصي (للحسابات الجديدة) ---------- */
+  function screenCompleteProfile() {
+    const node = el(
+      '<div class="screen">' +
+      '<div class="brand" style="padding:18px 0 10px"><img src="icons/logo.png" alt="Domains" /></div>' +
+      '<h2 class="title">أكمل بياناتك</h2>' +
+      '<p class="sub">نحتاج بعض المعلومات لإنشاء حسابك.</p>' +
+      '<div class="field" data-field="first_name"><label>الاسم الأول</label><input class="input" id="first_name" /><div class="err"></div></div>' +
+      '<div class="field" data-field="last_name"><label>الكنية</label><input class="input" id="last_name" /><div class="err"></div></div>' +
+      '<div class="field" data-field="gender"><label>الجنس</label><select class="input" id="gender"><option value="">اختر…</option><option value="male">ذكر</option><option value="female">أنثى</option></select><div class="err"></div></div>' +
+      '<div class="field" data-field="birth_date"><label>تاريخ الميلاد</label><input class="input" id="birth_date" type="date" dir="ltr" /><div class="err"></div></div>' +
+      '<div class="field" data-field="governorate_id"><label>المحافظة</label><select class="input" id="gov"><option value="">اختر…</option></select><div class="err"></div></div>' +
+      '<div class="field" data-field="area_id"><label>المنطقة</label><select class="input" id="area"><option value="">اختر المحافظة أولاً</option></select><div class="err"></div></div>' +
+      '<div class="field" data-field="email"><label>البريد الإلكتروني (اختياري)</label><input class="input" id="email" type="email" dir="ltr" /><div class="err"></div></div>' +
+      '<button class="btn block" id="save">حفظ ومتابعة</button>' +
+      '</div>'
+    );
+    render(node);
+    const gov = node.querySelector('#gov'), area = node.querySelector('#area'), save = node.querySelector('#save');
+    Api.governorates().then(r => { if (r.ok && Array.isArray(r.data)) r.data.slice().reverse().forEach(g => { const o = document.createElement('option'); o.value = g.id; o.textContent = g.name; gov.appendChild(o); }); });
+    gov.addEventListener('change', () => {
+      area.innerHTML = '<option value="">…</option>';
+      if (!gov.value) { area.innerHTML = '<option value="">اختر المحافظة أولاً</option>'; return; }
+      Api.areas(gov.value).then(r => { if (r.ok && Array.isArray(r.data)) r.data.slice().reverse().forEach(a => { const o = document.createElement('option'); o.value = a.id; o.textContent = a.name; area.appendChild(o); }); });
+    });
+    save.addEventListener('click', async () => {
+      showErrors(null);
+      const body = {
+        first_name: node.querySelector('#first_name').value.trim(),
+        last_name: node.querySelector('#last_name').value.trim(),
+        gender: node.querySelector('#gender').value,
+        birth_date: node.querySelector('#birth_date').value,
+        governorate_id: gov.value || null,
+        area_id: area.value || null,
+      };
+      const em = node.querySelector('#email').value.trim(); if (em) body.email = em;
+      btnLoading(save, true);
+      const r = await Api.registerAcademic(body);
+      btnLoading(save, false);
+      if (r.ok) { const me = await Api.me(); if (me.ok && me.data) Api.saveProfile(me.data); toast('تم حفظ بياناتك ✅', 'ok'); go('#/'); }
+      else if (r.errors) { showErrors(r.errors); const extra = Object.keys(r.errors).filter(k => !node.querySelector('[data-field="' + k + '"]')); if (extra.length) toast('حقول مطلوبة إضافية: ' + extra.join('، '), 'err'); }
+      else { toast(r.message || 'تعذّر الحفظ', 'err'); }
+    });
+  }
+
+  /* ---------- الإشعارات ---------- */
+  function screenNotifications() {
+    const node = el(
+      '<div class="screen" style="padding:0">' +
+      '<div class="topbar"><button class="back" id="back">→</button><h2>الإشعارات</h2></div>' +
+      '<div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>'
+    );
+    node.querySelector('#back').addEventListener('click', () => go('#/'));
+    render(node);
+    const body = node.querySelector('#body');
+    Api.notifications().then(r => {
+      body.innerHTML = '';
+      const list = (r.data && (r.data.notifications || r.data.data || r.data)) || [];
+      if (!r.ok) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
+      if (!Array.isArray(list) || !list.length) { body.appendChild(el('<div class="empty"><div class="ico">🔔</div>لا توجد إشعارات.</div>')); return; }
+      list.forEach(n => {
+        const title = n.title || n.data && n.data.title || 'إشعار';
+        const text = n.body || n.message || n.content || (n.data && n.data.body) || '';
+        const time = n.created_at_label || n.created_at || n.time || '';
+        const unread = n.read_at ? '' : ' style="border-right:3px solid var(--accent)"';
+        body.appendChild(el('<div class="bk"' + unread + '><div class="when">' + title + '</div>' + (text ? '<div class="meta">' + text + '</div>' : '') + (time ? '<div class="meta" style="opacity:.7">' + time + '</div>' : '') + '</div>'));
+      });
+    });
+  }
+
+  /* ---------- الإعدادات ---------- */
+  function screenSettings() {
+    const node = el(
+      '<div class="screen" style="padding:0">' +
+      '<div class="topbar"><button class="back" id="back">→</button><h2>الإعدادات</h2></div>' +
+      '<div class="pagepad">' +
+      '  <div class="set-item" data-nav="#/profile"><span>👤 ملفي الشخصي</span><span class="chev">›</span></div>' +
+      '  <div class="set-item" data-nav="#/notifications"><span>🔔 الإشعارات</span><span class="chev">›</span></div>' +
+      '  <a class="set-item" href="android.html" target="_blank"><span>🤖 تطبيق الأندرويد</span><span class="chev">›</span></a>' +
+      '  <div class="set-item" id="logout"><span>🚪 تسجيل الخروج</span><span class="chev">›</span></div>' +
+      '  <div class="set-item danger" id="del"><span>🗑️ حذف الحساب</span><span class="chev">›</span></div>' +
+      '  <div class="ver-line">دومينز ويب — الإصدار 1.0</div>' +
+      '</div></div>'
+    );
+    node.querySelector('#back').addEventListener('click', () => go('#/'));
+    node.querySelectorAll('[data-nav]').forEach(x => x.addEventListener('click', () => go(x.dataset.nav)));
+    node.querySelector('#logout').addEventListener('click', async () => { try { await Api.logout(); } catch (e) {} Api.clearTokens(); try { sessionStorage.removeItem('dw_phone'); } catch (e) {} go('#/login'); });
+    const del = node.querySelector('#del');
+    let armed = false;
+    del.addEventListener('click', async () => {
+      if (!armed) { armed = true; del.querySelector('span').textContent = '⚠️ اضغط للتأكيد — حذف نهائي'; setTimeout(() => { armed = false; const s = del.querySelector('span'); if (s) s.textContent = '🗑️ حذف الحساب'; }, 4000); return; }
+      const r = await Api.deleteAccount();
+      if (r.ok) { Api.clearTokens(); toast('تم حذف الحساب', 'ok'); go('#/login'); }
+      else { toast(r.message || 'تعذّر حذف الحساب', 'err'); armed = false; del.querySelector('span').textContent = '🗑️ حذف الحساب'; }
+    });
+    render(node);
+  }
+
   /* ---------- الموجّه ---------- */
   function route() {
     const h = location.hash || '#/';
@@ -454,6 +567,9 @@
       case '#/bookings': screenBookings(); break;
       case '#/qr': screenQr(); break;
       case '#/profile': screenProfile(); break;
+      case '#/complete-profile': authed ? screenCompleteProfile() : screenLogin(); break;
+      case '#/notifications': screenNotifications(); break;
+      case '#/settings': screenSettings(); break;
       default: authed ? screenHome() : screenLogin();
     }
   }
