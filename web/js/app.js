@@ -480,33 +480,39 @@
 
   /* ---------- شاشة تشخيص شاملة (مؤقتة) لمسح الواجهة ---------- */
   function screenDebug() {
+    // تجربة نقاط تسجيل الموافقة على الشروط (آمنة: بلا بيانات تُتلِف الملف)
+    const T = { accepted_terms: true, agree_terms: true, terms_accepted: true };
     const probes = [
-      ['academic/enums'], ['certificate-syllabuses/max-mark'], ['certificate-syllabuses'],
-      ['certificate-types'], ['syllabus-types'], ['academic/convertible-types'],
-      ['support/enums'], ['tickets/types'],
-      ['activities/my-sessions'], ['activities/my-trainings'], ['activities/my-sessions/qr-code'],
-      ['notifications'], ['notifications/stats'],
-      ['profile/academic/convertible-types'],
-      ['settings/about-app'], ['settings/about-organization'], ['settings/privacy-policy'],
-      ['settings/terms-of-service'], ['settings/study-zone-terms'],
-      ['about-app'], ['about-organization'], ['privacy-policy'], ['terms-of-service'], ['study-zone-terms'],
+      ['GET', 'study-zone/token-transactions'],
+      ['GET', 'settings/accept-terms'],
+      ['POST', 'account/accept-terms', T],
+      ['POST', 'profile/accept-terms', T],
+      ['POST', 'terms/accept', T],
+      ['POST', 'me/accept-terms', T],
+      ['POST', 'account/terms/accept', T],
+      ['POST', 'settings/accept-terms', T],
+      ['PUT', 'account/accept-terms', T],
+      ['PUT', 'account', T],
+      ['POST', 'account/general-terms/accept', T],
+      ['POST', 'general-terms/accept', T],
+      ['GET', 'study-zone/token-transactions'],
     ];
     const node = el(
       '<div class="screen" style="padding:0">' +
       '<div class="topbar"><button class="back" id="back">→</button><h2>تشخيص (مؤقت)</h2></div>' +
-      '<div class="pagepad"><p class="sub">صوّر هذه الصفحة كاملةً (مرّرها) وأرسلها. ستُحذف بعد البناء.</p><div id="out"></div></div></div>'
+      '<div class="pagepad"><p class="sub">صوّر الصناديق كلها وأرسلها. (قد تُسجَّل موافقة الشروط تلقائيًّا أثناء هذا الفحص.)</p><div id="out"></div></div></div>'
     );
     node.querySelector('#back').addEventListener('click', () => go('#/'));
     render(node);
     const out = node.querySelector('#out');
     (async () => {
-      for (const [p] of probes) {
+      for (const [m, p, b] of probes) {
         const box = el('<div class="note" style="white-space:pre-wrap;word-break:break-word;direction:ltr;text-align:left;font-family:monospace;font-size:10.5px"></div>');
-        box.textContent = p + ' …'; out.appendChild(box);
-        const r = await Api.request(p, { auth: true });
-        let body = ''; try { body = JSON.stringify(r.data !== undefined ? r.data : r.raw); } catch (e) { body = String(r.message); }
-        if (body && body.length > 400) body = body.slice(0, 400) + '…';
-        box.textContent = '[' + r.status + '] ' + p + '\n' + body;
+        box.textContent = m + ' ' + p + ' …'; out.appendChild(box);
+        const r = await Api.request(p, { method: m, auth: true, body: b || null });
+        let body = ''; try { body = JSON.stringify(r.raw !== undefined ? r.raw : r.data); } catch (e) { body = String(r.message); }
+        if (body && body.length > 300) body = body.slice(0, 300) + '…';
+        box.textContent = '[' + r.status + '] ' + m + ' ' + p + '\n' + body;
       }
     })();
   }
@@ -825,8 +831,10 @@
           const title = n.title || (n.data && n.data.title) || 'إشعار';
           const text = n.body || n.message || n.content || (n.data && n.data.body) || '';
           const time = n.created_at_label || n.created_at || n.time || '';
-          const unread = n.read_at ? '' : ' style="border-right:3px solid var(--accent)"';
-          body.appendChild(el('<div class="bk"' + unread + '><div class="when">' + title + '</div>' + (text ? '<div class="meta">' + text + '</div>' : '') + (time ? '<div class="meta" style="opacity:.7">' + time + '</div>' : '') + '</div>'));
+          const isRead = (n.is_read === true) || !!n.read_at;
+          const unread = isRead ? '' : ' style="border-right:3px solid var(--accent)"';
+          const tag = n.notification_type_name && /critical/i.test(n.notification_type_name) ? '<span class="tag" style="background:rgba(255,107,107,.15);color:var(--danger);margin-bottom:6px">هام</span>' : '';
+          body.appendChild(el('<div class="bk"' + unread + '>' + tag + '<div class="when">' + title + '</div>' + (text ? '<div class="meta">' + text + '</div>' : '') + (time ? '<div class="meta" style="opacity:.7">' + time + '</div>' : '') + '</div>'));
         });
       });
     }
