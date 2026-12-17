@@ -270,6 +270,19 @@
   function hmLabel(m) { const h = Math.floor(m / 60), mm = m % 60; const am = h < 12; let h12 = h % 12; if (h12 === 0) h12 = 12; return h12 + (mm ? (':' + pad2(mm)) : '') + (am ? ' ص' : ' م'); }
   const AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
+  const TERMS_TEXT = [
+    'شروط الخدمة لـ دومينز',
+    '',
+    '١. قبول الشروط: باستخدامك تطبيق دومينز أو دخولك إلى مكتبة دومينز في جامعة حلب، فإنك توافق على الالتزام بهذه الشروط.',
+    '٢. أهلية الاستخدام: يقتصر الدخول على الطلاب النشطين وأعضاء هيئة التدريس والزوار المصرّح لهم، ويتطلّب بطاقة جامعية صالحة للتحقّق.',
+    '٣. أمن الحساب: أنت مسؤول عن سرية بيانات دخولك، ويُمنع منعًا باتًّا مشاركة حسابك أو رقمك الجامعي مع الآخرين.',
+    '٤. قواعد السلوك: الالتزام بقواعد المكتبة، بما في ذلك الهدوء واحترام الممتلكات واتباع تعليمات الموظفين.',
+    '٥. الأفعال المحظورة: أي محاولة لتجاوز نظام الدخول الرقمي أو تقديم هوية مزيفة قد تؤدي إلى تعليق الامتيازات واتخاذ إجراءات تأديبية.',
+    '٦. حدود المسؤولية: لا تتحمّل إدارة دومينز أو جامعة حلب مسؤولية المفقودات الشخصية أو الانقطاعات التقنية الخارجة عن الإرادة.',
+    '',
+    'سياسة الخصوصية: نجمع بيانات الهوية (الاسم والرقم الجامعي) وسجلات الدخول والتبعية الأكاديمية؛ لتسريع الدخول وإدارة سعة القاعة وتطوير الخدمات، وتُخزَّن على خوادم مؤمَّنة وتُحفظ للفترة اللازمة فقط.'
+  ].join('\n');
+
   /* ---------- حجز منطقة الدراسة ---------- */
   function screenStudyZone() {
     const node = el(
@@ -716,6 +729,10 @@
       '  <label class="card" style="cursor:pointer;min-height:120px;justify-content:center"><div class="ico" id="bthumb">📷</div><div style="font-size:13px">الوجه الخلفي</div><input type="file" id="docBack" accept="image/*" capture="environment" style="display:none"></label>' +
       '</div><div class="err" data-err="verification_documents" style="color:var(--danger);font-size:12.5px;margin-top:6px;display:none"></div>' +
       '<div class="field" data-field="email"><label>البريد الإلكتروني (اختياري)</label><input class="input" id="email" type="email" dir="ltr" /><div class="err"></div></div>' +
+      '<div class="sec-head">الشروط والأحكام</div>' +
+      '<div class="terms-box" id="termsBox"></div>' +
+      '<label class="agree-row"><input type="checkbox" id="agreeChk" /><span>قرأتُ وأوافق على <b>شروط الخدمة وسياسة الخصوصية</b>.</span></label>' +
+      '<div class="err" data-err="agree" style="color:var(--danger);font-size:12.5px;margin-top:4px;display:none">يجب الموافقة على الشروط للمتابعة.</div>' +
       '<button class="btn block mt" id="save">حفظ ومتابعة</button>' +
       '</div></div>'
     );
@@ -723,6 +740,9 @@
     const gov = node.querySelector('#gov'), area = node.querySelector('#area'), save = node.querySelector('#save');
     const academicBlock = node.querySelector('#academicBlock');
     node.querySelector('#birth_date').max = fmtDate(new Date());
+    node.querySelector('#termsBox').textContent = TERMS_TEXT;
+    const agreeChk = node.querySelector('#agreeChk');
+    agreeChk.addEventListener('change', () => { if (agreeChk.checked) node.querySelector('[data-err="agree"]').style.display = 'none'; });
     let isWorking = '0';
     node.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => { isWorking = b.dataset.w; node.querySelectorAll('[data-w]').forEach(x => x.classList.toggle('on', x === b)); }));
 
@@ -787,6 +807,7 @@
 
     save.addEventListener('click', async () => {
       showErrors(null);
+      if (!agreeChk.checked) { node.querySelector('[data-err="agree"]').style.display = 'block'; node.querySelector('.terms-box').scrollIntoView({ block: 'center' }); return; }
       const fd = new FormData();
       const add = (k, v) => { if (v !== '' && v != null) fd.append(k, v); };
       node.querySelectorAll('[data-field]').forEach(f => {

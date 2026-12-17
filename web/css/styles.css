@@ -301,3 +301,9 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .modal-h { font-size:18px; font-weight:800; margin-bottom:12px; text-align:center; }
 .modal-b { margin-bottom:16px; }
 .modal-f { }
+
+/* الشروط في الاستمارة */
+.terms-box { background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px; max-height: 180px; overflow-y: auto; white-space: pre-wrap; line-height: 1.9; font-size: 13px; color: var(--muted); -webkit-overflow-scrolling: touch; }
+.agree-row { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 2px; cursor: pointer; font-size: 14.5px; }
+.agree-row input[type="checkbox"] { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: 0 0 auto; }
+.agree-row b { color: var(--text); }
