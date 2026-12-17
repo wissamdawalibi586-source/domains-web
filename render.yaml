@@ -11,3 +11,11 @@ services:
       - path: /*
         name: Referrer-Policy
         value: no-referrer
+    routes:
+      # روابط قصيرة لتنزيل تطبيق الأندرويد
+      - type: redirect
+        source: /apk
+        destination: /download/domains.apk
+      - type: redirect
+        source: /android-app
+        destination: /download/domains.apk
