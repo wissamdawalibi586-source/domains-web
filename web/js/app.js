@@ -716,14 +716,14 @@
         academicBlock.innerHTML =
           selField('university_id', 'اسم الجامعة', 'university') +
           selField('faculty_id', 'الكلية', 'faculty') +
-          selField('specialization_id', 'التخصص', 'specialization') +
+          selField('major_id', 'التخصص', 'major') +
           inField('academic_year', 'السنة الدراسية', 'academic_year', 'number', 'min="1" max="7"') +
           inField('university_number', 'الرقم الجامعي', 'university_number') +
           inField('expected_graduation_year', 'سنة التخرج المتوقعة', 'expected_graduation_year', 'number', 'min="2024" max="2040"');
-        const uni = node.querySelector('#university'), fac = node.querySelector('#faculty'), spec = node.querySelector('#specialization');
+        const uni = node.querySelector('#university'), fac = node.querySelector('#faculty'), major = node.querySelector('#major');
         Api.universities().then(r => fillSelect(uni, optArr(r), 'اختر الجامعة'));
-        uni.addEventListener('change', () => { fillSelect(fac, [], '…'); fillSelect(spec, [], '…'); if (uni.value) Api.faculties(uni.value).then(r => fillSelect(fac, optArr(r), 'اختر الكلية')); });
-        fac.addEventListener('change', () => { fillSelect(spec, [], '…'); if (fac.value) Api.facSpecializations(fac.value).then(r => fillSelect(spec, optArr(r), 'اختر التخصص')); });
+        uni.addEventListener('change', () => { fillSelect(fac, [], '…'); fillSelect(major, [], '…'); if (uni.value) Api.faculties(uni.value).then(r => fillSelect(fac, optArr(r), 'اختر الكلية')); });
+        fac.addEventListener('change', () => { fillSelect(major, [], '…'); if (fac.value) Api.facMajors(fac.value).then(r => fillSelect(major, optArr(r), 'اختر التخصص')); });
       } else {
         academicBlock.innerHTML =
           selField('certificate_type_id', 'نوع الشهادة', 'cert') +

@@ -160,7 +160,7 @@
     maxMark: (certId, sylId) => request('certificate-syllabuses/max-mark?certificate_type_id=' + (certId || '') + '&syllabus_type_id=' + (sylId || ''), { auth: true }),
     universities: () => request('universities', { auth: true }),
     faculties: (uniId) => request('faculties' + (uniId ? ('?university_id=' + uniId) : ''), { auth: true }),
-    facSpecializations: (facId) => request('faculties/' + facId + '/specializations', { auth: true }).then(r => r.ok ? r : request('specializations?faculty_id=' + facId, { auth: true })),
+    facMajors: (facId) => request('faculties/' + facId + '/majors', { auth: true }).then(r => r.ok ? r : request('majors?faculty_id=' + facId, { auth: true })),
 
     /* ---------- إكمال الملف / الإشعارات / الإعدادات ---------- */
     registerAcademic: (body) => request('auth/register-academic', { method: 'POST', auth: true, body, timeout: body instanceof FormData ? 60000 : 20000 }),
