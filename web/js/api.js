@@ -150,7 +150,7 @@
     szAvailability: () => request('study-zone/bookings/availability', { auth: true }),
     szTokens: () => request('study-zone/token-transactions', { auth: true }),
     szMyBookings: () => request('study-zone/bookings', { auth: true }),
-    szBook: (startsAt, endsAt) => request('study-zone/bookings', { method: 'POST', auth: true, body: { starts_at: startsAt, ends_at: endsAt } }),
+    szBook: (startsAt, endsAt, acceptedTerms) => request('study-zone/bookings', { method: 'POST', auth: true, body: Object.assign({ starts_at: startsAt, ends_at: endsAt }, acceptedTerms ? { accepted_terms: true, agree_terms: true, terms_accepted: true } : {}) }),
     szCancel: (id) => request('study-zone/bookings/' + id, { method: 'DELETE', auth: true }),
     szQrCode: () => request('study-zone/qr-code', { auth: true }),
     szTermsText: () => request('settings/study-zone-terms', { auth: true }),

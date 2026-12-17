@@ -374,15 +374,15 @@
         const confirm = el('<button class="btn" id="confirm">تأكيد الحجز</button>');
         const starts = state.date + ' ' + hm(S) + ':00';
         const ends = state.date + ' ' + hm(E) + ':00';
-        async function doBook() {
+        async function doBook(accepted) {
           btnLoading(confirm, true);
-          const r = await Api.szBook(starts, ends);
+          const r = await Api.szBook(starts, ends, accepted);
           btnLoading(confirm, false);
           if (r.ok) { toast('تم الحجز بنجاح ✅', 'ok'); go('#/bookings'); return; }
-          if (needsTerms(r)) { termsFlow(doBook); return; }
+          if (needsTerms(r) && !accepted) { termsFlow(() => doBook(true)); return; }
           toast(r.message || (r.errors && Object.values(r.errors)[0][0]) || 'تعذّر الحجز', 'err');
         }
-        confirm.addEventListener('click', doBook);
+        confirm.addEventListener('click', () => doBook(false));
         endWrap.appendChild(confirm);
       }
     }
