@@ -468,12 +468,31 @@
       '<div class="field" data-field="birth_date"><label>تاريخ الميلاد</label><input class="input" id="birth_date" type="date" dir="ltr" /><div class="err"></div></div>' +
       '<div class="field" data-field="governorate_id"><label>المحافظة</label><select class="input" id="gov"><option value="">اختر…</option></select><div class="err"></div></div>' +
       '<div class="field" data-field="area_id"><label>المنطقة</label><select class="input" id="area"><option value="">اختر المحافظة أولاً</option></select><div class="err"></div></div>' +
+      '<div class="field" data-field="academic_type"><label>الحالة الأكاديمية</label><select class="input" id="academic_type"><option value="">جارِ التحميل…</option></select><div class="err"></div></div>' +
       '<div class="field" data-field="email"><label>البريد الإلكتروني (اختياري)</label><input class="input" id="email" type="email" dir="ltr" /><div class="err"></div></div>' +
       '<button class="btn block" id="save">حفظ ومتابعة</button>' +
       '</div>'
     );
     render(node);
     const gov = node.querySelector('#gov'), area = node.querySelector('#area'), save = node.querySelector('#save');
+    node.querySelector('#birth_date').max = fmtDate(new Date());
+    // خيارات الحالة الأكاديمية من الخادم
+    Api.academicEnums().then(r => {
+      const sel = node.querySelector('#academic_type');
+      sel.innerHTML = '<option value="">اختر…</option>';
+      let arr = null;
+      if (r.ok && r.data) {
+        const d = r.data;
+        arr = d.academic_types || d.academic_type || null;
+        if (!arr) { const k = Object.keys(d).find(key => /type/i.test(key) && Array.isArray(d[key])); if (k) arr = d[k]; }
+      }
+      if (Array.isArray(arr) && arr.length) {
+        arr.forEach(it => { const o = document.createElement('option'); o.value = (it.value !== undefined ? it.value : (it.id !== undefined ? it.id : it)); o.textContent = (it.label || it.name || it.value || it); sel.appendChild(o); });
+      } else {
+        const inp = el('<input class="input" id="academic_type" placeholder="اكتب حالتك الأكاديمية" />');
+        sel.parentElement.replaceChild(inp, sel);
+      }
+    });
     Api.governorates().then(r => { if (r.ok && Array.isArray(r.data)) r.data.slice().reverse().forEach(g => { const o = document.createElement('option'); o.value = g.id; o.textContent = g.name; gov.appendChild(o); }); });
     gov.addEventListener('change', () => {
       area.innerHTML = '<option value="">…</option>';
@@ -489,6 +508,7 @@
         birth_date: node.querySelector('#birth_date').value,
         governorate_id: gov.value || null,
         area_id: area.value || null,
+        academic_type: node.querySelector('#academic_type').value,
       };
       const em = node.querySelector('#email').value.trim(); if (em) body.email = em;
       btnLoading(save, true);
