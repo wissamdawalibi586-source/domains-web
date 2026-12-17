@@ -309,8 +309,12 @@
       bodyEl.innerHTML = '<div class="loading-full" style="padding:30px 0"><div class="spin"></div></div>';
       Api.szTimeline(state.date).then(r => {
         if (!r.ok) {
-          if (needsTerms(r)) { bodyEl.innerHTML = ''; bodyEl.appendChild(el('<div class="empty"><div class="ico">📄</div>يلزم الموافقة على الشروط أولاً.</div>')); termsFlow(() => { Api.szTokens().then(t => { if (t.ok && t.data && t.data.stats) balEl.textContent = t.data.stats.current_balance_tokens; }); loadTimeline(); }); return; }
-          bodyEl.innerHTML = ''; bodyEl.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر تحميل الأوقات') + '</div>')); return;
+          bodyEl.innerHTML = '';
+          if (r.status === 403 || /مراجعة|review|FORBIDDEN|تفعيل|غير مفعّل|not.*activ/i.test((r.message || '') + (r.errorCode || ''))) {
+            bodyEl.appendChild(el('<div class="empty"><div class="ico">⏳</div>حسابك قيد المراجعة.<br>سيُفعَّل من إدارة المركز قريبًا، وبعدها يمكنك الحجز.</div>')); return;
+          }
+          if (needsTerms(r)) { bodyEl.appendChild(el('<div class="empty"><div class="ico">📄</div>يلزم الموافقة على الشروط أولاً.</div>')); termsFlow(() => { Api.szTokens().then(t => { if (t.ok && t.data && t.data.stats) balEl.textContent = t.data.stats.current_balance_tokens; }); loadTimeline(); }); return; }
+          bodyEl.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر تحميل الأوقات') + '</div>')); return;
         }
         renderDay(r.data || {});
       });
@@ -791,6 +795,8 @@
         if (ctl) add(key, ctl.value.trim ? ctl.value.trim() : ctl.value);
       });
       fd.set('is_working', isWorking);
+      // الموافقة على الشروط عند التسجيل
+      fd.set('accepted_terms', '1'); fd.set('agree_terms', '1'); fd.set('terms_accepted', '1');
       if (frontFile) fd.append('verification_documents[]', frontFile);
       if (backFile) fd.append('verification_documents[]', backFile);
       btnLoading(save, true);
