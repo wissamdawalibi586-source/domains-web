@@ -37,9 +37,10 @@
     .footer .wm { font-size:26px; font-weight:800; letter-spacing:.5px; }
 
     @media print {
+      @page { size:A4 portrait; margin:12mm; }
       html,body { background:#fff; }
-      body { padding:0; }
-      .poster { box-shadow:none; border-radius:0; width:100%; }
+      body { padding:0; display:block; }
+      .poster { box-shadow:none; width:165mm; max-width:100%; margin:0 auto; border:1px solid #e6e8f2; }
     }
   </style>
 </head>
