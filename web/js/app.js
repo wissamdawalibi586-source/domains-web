@@ -366,6 +366,39 @@
     });
   }
 
+  /* ---------- شاشة تشخيص شاملة (مؤقتة) لمسح الواجهة ---------- */
+  function screenDebug() {
+    const probes = [
+      ['academic/enums'], ['certificate-syllabuses/max-mark'], ['certificate-syllabuses'],
+      ['certificate-types'], ['syllabus-types'], ['academic/convertible-types'],
+      ['support/enums'], ['tickets/types'],
+      ['activities/my-sessions'], ['activities/my-trainings'], ['activities/my-sessions/qr-code'],
+      ['notifications'], ['notifications/stats'],
+      ['profile/academic/convertible-types'],
+      ['settings/about-app'], ['settings/about-organization'], ['settings/privacy-policy'],
+      ['settings/terms-of-service'], ['settings/study-zone-terms'],
+      ['about-app'], ['about-organization'], ['privacy-policy'], ['terms-of-service'], ['study-zone-terms'],
+    ];
+    const node = el(
+      '<div class="screen" style="padding:0">' +
+      '<div class="topbar"><button class="back" id="back">→</button><h2>تشخيص (مؤقت)</h2></div>' +
+      '<div class="pagepad"><p class="sub">صوّر هذه الصفحة كاملةً (مرّرها) وأرسلها. ستُحذف بعد البناء.</p><div id="out"></div></div></div>'
+    );
+    node.querySelector('#back').addEventListener('click', () => go('#/'));
+    render(node);
+    const out = node.querySelector('#out');
+    (async () => {
+      for (const [p] of probes) {
+        const box = el('<div class="note" style="white-space:pre-wrap;word-break:break-word;direction:ltr;text-align:left;font-family:monospace;font-size:10.5px"></div>');
+        box.textContent = p + ' …'; out.appendChild(box);
+        const r = await Api.request(p, { auth: true });
+        let body = ''; try { body = JSON.stringify(r.data !== undefined ? r.data : r.raw); } catch (e) { body = String(r.message); }
+        if (body && body.length > 400) body = body.slice(0, 400) + '…';
+        box.textContent = '[' + r.status + '] ' + p + '\n' + body;
+      }
+    })();
+  }
+
   /* ---------- مولّد QR ---------- */
   function renderQR(container, text) {
     container.innerHTML = '';
@@ -590,6 +623,7 @@
       case '#/complete-profile': authed ? screenCompleteProfile() : screenLogin(); break;
       case '#/notifications': screenNotifications(); break;
       case '#/settings': screenSettings(); break;
+      case '#/debug': authed ? screenDebug() : screenLogin(); break;
       default: authed ? screenHome() : screenLogin();
     }
   }
