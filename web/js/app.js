@@ -721,6 +721,7 @@
       '  <div class="set-item" data-nav="#/about"><span>ℹ️ عن التطبيق والمركز</span><span class="chev">›</span></div>' +
       '  <div class="set-item" data-nav="#/terms"><span>📄 الشروط والخصوصية</span><span class="chev">›</span></div>' +
       '  <a class="set-item" href="android.html" target="_blank"><span>🤖 تطبيق الأندرويد</span><span class="chev">›</span></a>' +
+      '  <div class="set-item" data-nav="#/debug"><span>🔧 تشخيص (مؤقت)</span><span class="chev">›</span></div>' +
       '  <div class="set-item" id="logout"><span>🚪 تسجيل الخروج</span><span class="chev">›</span></div>' +
       '  <div class="set-item danger" id="del"><span>🗑️ حذف الحساب</span><span class="chev">›</span></div>' +
       '  <div class="ver-line">دومينز ويب — الإصدار 1.0</div>' +
