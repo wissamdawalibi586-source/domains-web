@@ -144,6 +144,15 @@
     /* ---------- بيانات المستخدم (بتوثيق) ---------- */
     me: () => request('profile/academic', { auth: true }),
     academicEnums: () => request('academic/enums', { auth: true }),
+    updateProfile: (body) => request('profile/academic', { method: 'PUT', auth: true, body }),
+
+    /* ---------- البريد الإلكتروني ---------- */
+    setEmail: (email) => request('profile/email', { method: 'POST', auth: true, body: { email: (email || '').trim() } }),
+    sendEmailCode: () => request('profile/email/send-verification', { method: 'POST', auth: true }),
+    verifyEmail: (code) => request('profile/email/verify', { method: 'POST', auth: true, body: { code: String(code) } }),
+
+    /* ---------- تغيير نوع الحساب ---------- */
+    convertibleTypes: () => request('profile/academic/convertible-types', { auth: true }),
 
     /* ---------- منطقة الدراسة ---------- */
     szTimeline: (date) => request('study-zone/bookings/timeline' + (date ? ('?date=' + encodeURIComponent(date)) : ''), { auth: true }),

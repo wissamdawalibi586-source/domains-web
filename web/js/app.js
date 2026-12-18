@@ -625,7 +625,7 @@
       // بطاقة إضافة البريد (إن لم يوجد)
       if (!d.email) {
         const ec = el('<div class="bigcard" style="margin-bottom:16px"><div style="font-weight:800;margin-bottom:4px">أضف بريدك الإلكتروني</div><div class="muted" style="font-size:13.5px;margin-bottom:12px">أضف بريدًا إلكترونيًّا إلى حسابك لتتمكّن من تسجيل الدخول به.</div><button class="btn block" id="addemail">＋ إضافة البريد</button></div>');
-        ec.querySelector('#addemail').addEventListener('click', () => toast('إضافة البريد قريبًا', 'ok'));
+        ec.querySelector('#addemail').addEventListener('click', () => go('#/add-email'));
         body.appendChild(ec);
       }
 
@@ -836,6 +836,100 @@
     });
   }
 
+  /* ---------- تعديل معلومات الحساب ---------- */
+  function screenEditProfile() {
+    const node = el('<div class="page"><div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">تعديل معلومات الحساب</h1></div><div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>');
+    node.querySelector('#back').addEventListener('click', () => go('#/profile'));
+    render(node);
+    const body = node.querySelector('#body');
+    Api.me().then(r => {
+      if (!r.ok || !r.data) { body.innerHTML = ''; body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>تعذّر تحميل البيانات</div>')); return; }
+      const d = r.data, p = d.profile || {};
+      const isUni = !!p.university_id || /university/i.test(d.academic_type || '');
+      body.innerHTML =
+        '<div class="sec-head">المعلومات الشخصية</div>' +
+        inField('x', 'الاسم الأول', 'e_first') + inField('x', 'الاسم الأوسط', 'e_middle') + inField('x', 'الكنية', 'e_last') +
+        '<div class="field"><label>الجنس</label><select class="input" id="e_gender"><option value="male">ذكر</option><option value="female">أنثى</option></select></div>' +
+        selField('x', 'الحالة الاجتماعية', 'e_marital') + inField('x', 'تاريخ الميلاد', 'e_birth', 'date', 'dir="ltr"') +
+        selField('x', 'الجنسية', 'e_nat') + selField('x', 'المحافظة', 'e_gov') + selField('x', 'المنطقة', 'e_area') + inField('x', 'العنوان', 'e_address') +
+        (isUni ? ('<div class="sec-head">المعلومات الأكاديمية</div>' + selField('x', 'الجامعة', 'e_uni') + selField('x', 'الكلية', 'e_fac') + selField('x', 'التخصص', 'e_major') + inField('x', 'السنة الدراسية', 'e_year', 'number', 'min="1" max="7"') + inField('x', 'الرقم الجامعي', 'e_sid') + inField('x', 'سنة التخرج المتوقعة', 'e_grad', 'number')) : '') +
+        '<button class="btn block mt" id="e_save">حفظ التعديلات</button>';
+      const S = (id, v) => { const e = node.querySelector('#' + id); if (e && v != null) e.value = v; };
+      S('e_first', d.first_name); S('e_middle', d.middle_name); S('e_last', d.last_name);
+      node.querySelector('#e_gender').value = d.gender || 'male';
+      S('e_birth', d.birth_date); S('e_address', d.address);
+      node.querySelector('#e_birth').max = fmtDate(new Date());
+      Api.academicEnums().then(x => { const m = (x.data && (x.data.marital_statuses || x.data.marital_status)) || [{ value: 'single', name: 'أعزب' }, { value: 'married', name: 'متزوج' }]; fillSelect(node.querySelector('#e_marital'), m, 'اختر…'); node.querySelector('#e_marital').value = d.marital_status || ''; });
+      Api.nationalities().then(x => { fillSelect(node.querySelector('#e_nat'), optArr(x), 'اختر…'); node.querySelector('#e_nat').value = d.nationality_id || ''; });
+      const areaSel = node.querySelector('#e_area');
+      function loadAreas(gid, pre) { if (!gid) { fillSelect(areaSel, [], 'اختر المحافظة أولاً'); return; } Api.areas(gid).then(x => { fillSelect(areaSel, optArr(x).slice().reverse(), 'اختر…'); if (pre) areaSel.value = pre; }); }
+      Api.governorates().then(x => { const g = node.querySelector('#e_gov'); fillSelect(g, optArr(x).slice().reverse(), 'اختر…'); g.value = d.governorate_id || ''; loadAreas(d.governorate_id, d.area_id); });
+      node.querySelector('#e_gov').addEventListener('change', e => loadAreas(e.target.value));
+      if (isUni) {
+        const uni = node.querySelector('#e_uni'), fac = node.querySelector('#e_fac'), major = node.querySelector('#e_major');
+        S('e_year', p.academic_year); S('e_sid', p.student_id); S('e_grad', p.expected_graduation_year);
+        Api.universities().then(x => { fillSelect(uni, optArr(x), 'اختر…'); uni.value = p.university_id || ''; if (p.university_id) Api.faculties(p.university_id).then(y => { fillSelect(fac, optArr(y), 'اختر…'); fac.value = p.faculty_id || ''; if (p.faculty_id) Api.facMajors(p.faculty_id).then(z => { fillSelect(major, optArr(z), 'اختر…'); major.value = p.major_id || ''; }); }); });
+        uni.addEventListener('change', () => { fillSelect(fac, [], '…'); fillSelect(major, [], '…'); if (uni.value) Api.faculties(uni.value).then(y => fillSelect(fac, optArr(y), 'اختر…')); });
+        fac.addEventListener('change', () => { fillSelect(major, [], '…'); if (fac.value) Api.facMajors(fac.value).then(z => fillSelect(major, optArr(z), 'اختر…')); });
+      }
+      node.querySelector('#e_save').addEventListener('click', async () => {
+        const save = node.querySelector('#e_save'); btnLoading(save, true);
+        const me = await Api.me(); const cur = me.data || {};
+        const b = {};
+        Object.keys(cur).forEach(k => { if (cur[k] === null || typeof cur[k] !== 'object') b[k] = cur[k]; });
+        ['id', 'user_code', 'avatar', 'full_name', 'gender_label', 'user_type_label', 'marital_status_label', 'nationality', 'created_at', 'updated_at', 'terms_accepted_at', 'study_zone_terms_accepted_at', 'longitude', 'latitude', 'is_active', 'status', 'points', 'mobile_verified_at', 'verified_by_admin'].forEach(k => delete b[k]);
+        b.first_name = node.querySelector('#e_first').value.trim(); b.middle_name = node.querySelector('#e_middle').value.trim(); b.last_name = node.querySelector('#e_last').value.trim();
+        b.gender = node.querySelector('#e_gender').value; b.marital_status = node.querySelector('#e_marital').value; b.birth_date = node.querySelector('#e_birth').value;
+        b.nationality_id = node.querySelector('#e_nat').value; b.governorate_id = node.querySelector('#e_gov').value; b.area_id = node.querySelector('#e_area').value; b.address = node.querySelector('#e_address').value.trim();
+        if (isUni) { b.university_id = node.querySelector('#e_uni').value; b.faculty_id = node.querySelector('#e_fac').value; b.major_id = node.querySelector('#e_major').value; b.academic_year = node.querySelector('#e_year').value; b.student_id = node.querySelector('#e_sid').value; b.expected_graduation_year = node.querySelector('#e_grad').value; }
+        Object.assign(b, { accepted_terms: true, accepted_general_terms: true, consent: true });
+        const rr = await Api.updateProfile(b);
+        btnLoading(save, false);
+        if (rr.ok) { const m2 = await Api.me(); if (m2.ok && m2.data) Api.saveProfile(m2.data); toast('تم حفظ التعديلات ✅', 'ok'); go('#/profile'); }
+        else { toast(rr.message || (rr.errors && Object.values(rr.errors)[0][0]) || 'تعذّر الحفظ', 'err'); }
+      });
+    });
+  }
+
+  /* ---------- إضافة/توثيق البريد ---------- */
+  function screenAddEmail() {
+    const node = el('<div class="page"><div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">البريد الإلكتروني</h1></div><div class="pagepad" id="body"></div></div>');
+    node.querySelector('#back').addEventListener('click', () => go('#/profile'));
+    render(node);
+    const body = node.querySelector('#body');
+    function stepEmail() {
+      body.innerHTML = '<p class="sub">أضف بريدك الإلكتروني لتتمكّن من الدخول به أيضًا.</p>' +
+        '<div class="field" data-field="email"><label>البريد الإلكتروني</label><input class="input" id="em" type="email" dir="ltr" placeholder="example@mail.com" /><div class="err"></div></div>' +
+        '<button class="btn block" id="send">إرسال رمز التحقق</button>';
+      body.querySelector('#send').addEventListener('click', async () => {
+        const em = body.querySelector('#em').value.trim();
+        if (!em) { showErrors({ email: ['أدخل البريد'] }); return; }
+        showErrors(null); const btn = body.querySelector('#send'); btnLoading(btn, true);
+        let r = await Api.setEmail(em);
+        if (r.ok) { await Api.sendEmailCode(); }
+        btnLoading(btn, false);
+        if (r.ok) { toast('أُرسل رمز إلى بريدك', 'ok'); stepCode(em); }
+        else if (r.errors) showErrors(r.errors);
+        else toast(r.message || 'تعذّر الحفظ', 'err');
+      });
+    }
+    function stepCode(em) {
+      body.innerHTML = '<p class="sub">أدخل الرمز المُرسَل إلى<br><b dir="ltr">' + em + '</b></p>' +
+        '<div class="field" data-field="code"><input class="input" id="code" inputmode="numeric" maxlength="6" placeholder="------" /><div class="err"></div></div>' +
+        '<button class="btn block" id="verify">تأكيد</button>' +
+        '<div class="center mt"><button class="btn ghost" id="resend">إعادة الإرسال</button></div>';
+      body.querySelector('#verify').addEventListener('click', async () => {
+        const c = body.querySelector('#code').value.trim(); if (!c) { showErrors({ code: ['أدخل الرمز'] }); return; }
+        showErrors(null); const btn = body.querySelector('#verify'); btnLoading(btn, true);
+        const r = await Api.verifyEmail(c); btnLoading(btn, false);
+        if (r.ok) { const m = await Api.me(); if (m.ok && m.data) Api.saveProfile(m.data); toast('تم توثيق البريد ✅', 'ok'); go('#/profile'); }
+        else if (r.errors) showErrors(r.errors); else toast(r.message || 'الرمز غير صحيح', 'err');
+      });
+      body.querySelector('#resend').addEventListener('click', async () => { const r = await Api.sendEmailCode(); toast(r.ok ? 'أُعيد الإرسال' : (r.message || 'تعذّر'), r.ok ? 'ok' : 'err'); });
+    }
+    stepEmail();
+  }
+
   /* ---------- الإشعارات ---------- */
   function screenNotifications() {
     const node = el(
@@ -952,7 +1046,8 @@
       case '#/qr': screenQr(); break;
       case '#/profile': screenProfile(); break;
       case '#/complete-profile': authed ? screenCompleteProfile() : screenLogin(); break;
-      case '#/edit-profile': authed ? screenStub('تعديل معلومات الحساب') : screenLogin(); break;
+      case '#/edit-profile': authed ? screenEditProfile() : screenLogin(); break;
+      case '#/add-email': authed ? screenAddEmail() : screenLogin(); break;
       case '#/notifications': screenNotifications(); break;
       case '#/settings': screenSettings(); break;
       case '#/about': authed ? screenAbout() : screenLogin(); break;
