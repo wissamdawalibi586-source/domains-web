@@ -305,13 +305,13 @@
     const state = { date: fmtDate(new Date()), settings: {}, start: null };
 
     // أزرار الأيام (٧ أيام)
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(); d.setDate(d.getDate() + i);
-      const ds = fmtDate(d);
-      const b = el('<div class="day"><div class="dn">' + (i === 0 ? 'اليوم' : AR_DAYS[d.getDay()]) + '</div><div class="dd">' + d.getDate() + '</div></div>');
-      if (ds === state.date) b.classList.add('sel');
-      b.addEventListener('click', () => { state.date = ds; state.start = null; daysEl.querySelectorAll('.day').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); loadTimeline(); });
+    // الحجز متاح لليوم الحالي فقط (قيد الخادم)
+    {
+      const d = new Date(); const ds = fmtDate(d);
+      const b = el('<div class="day sel"><div class="dn">اليوم</div><div class="dd">' + d.getDate() + '</div></div>');
+      state.date = ds;
       daysEl.appendChild(b);
+      daysEl.appendChild(el('<div class="muted" style="font-size:12.5px;align-self:center;padding:0 10px">الحجز متاح لليوم فقط</div>'));
     }
 
     // الرصيد والإعدادات
@@ -327,7 +327,8 @@
             bodyEl.appendChild(el('<div class="empty"><div class="ico">⏳</div>حسابك قيد المراجعة.<br>سيُفعَّل من إدارة المركز قريبًا، وبعدها يمكنك الحجز.</div>')); return;
           }
           if (needsTerms(r)) { bodyEl.appendChild(el('<div class="empty"><div class="ico">📄</div>يلزم الموافقة على الشروط أولاً.</div>')); termsFlow(() => { Api.szTokens().then(t => { if (t.ok && t.data && t.data.stats) balEl.textContent = t.data.stats.current_balance_tokens; }); loadTimeline(); }); return; }
-          bodyEl.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر تحميل الأوقات') + '</div>')); return;
+          const msg = (r.errors && r.errors.date && r.errors.date[0]) || r.message || 'تعذّر تحميل الأوقات';
+          bodyEl.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + msg + '</div>')); return;
         }
         renderDay(r.data || {});
       });
