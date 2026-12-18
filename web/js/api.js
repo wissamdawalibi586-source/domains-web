@@ -167,8 +167,11 @@
     // تعديل حجز قائم (تغيير وقت البدء/الانتهاء). المسار في التطبيق: study-zone/booking/edit
     szEditBooking: (id, startsAt, endsAt) => request('study-zone/booking/edit', { method: 'PUT', auth: true, body: { booking_id: id, id: id, starts_at: startsAt, ends_at: endsAt } }),
     szQrCode: () => request('study-zone/qr-code', { auth: true }),
-    szTermsText: () => request('settings/study-zone-terms', { auth: true }),
-    bookingTermsText: () => request('study-zone/bookings/terms', { auth: true }),
+    // كل محتوى الصفحات الثابتة في استدعاء واحد: {organization, application, legal, user}
+    settings: () => request('settings', { auth: true }),
+    // شروط منطقة الدراسة من الإعدادات الموحّدة (legal.study_zone_terms_of_service)
+    szTermsText: async () => { const r = await request('settings', { auth: true }); const L = (r.ok && r.data && r.data.legal) || {}; return { ok: !!L.study_zone_terms_of_service, data: L.study_zone_terms_of_service || '' }; },
+    bookingTermsText: () => Promise.resolve({ ok: false, data: '' }),
     // تسجيل الموافقة: إعادة حفظ الملف كاملًا مع حقول الموافقة (الطريقة المؤكَّدة التي تُسقِط البوّابة)
     acceptTerms: async () => {
       const me = await request('profile/academic', { auth: true });

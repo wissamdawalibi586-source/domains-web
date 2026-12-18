@@ -831,35 +831,81 @@
     node.querySelector('#back').addEventListener('click', () => go('#/'));
     render(node);
     const body = node.querySelector('#body');
+    let timers = [];
+    function clearTimers() { timers.forEach(t => clearTimeout(t)); timers = []; }
+    window.addEventListener('hashchange', clearTimers, { once: true });
+
+    // ملاحظة ثابتة تشرح آلية ظهور الرمز
+    const WINDOW_NOTE = 'يظهر رمز الدخول تلقائيًا قبل موعد حجزك بـ10 دقائق، ويبقى صالحًا حتى نحو 10 دقائق بعد بدايته، لتمسحه عند بوّابة المركز.';
 
     async function load() {
+      clearTimers();
       body.innerHTML = '<div class="loading-full" style="padding:30px 0"><div class="spin"></div></div>';
       const r = await Api.szQrCode();
-      let payload = null, imageUrl = null;
-      if (r.ok && r.data) {
-        const d = r.data;
-        imageUrl = d.qr_image || d.image || d.image_url || d.qr_image_url || null;
-        payload = d.qr_code || d.qr || d.code || d.token || d.content || d.value || d.url || (typeof d === 'string' ? d : null);
-      }
+      const d = (r.ok && r.data) || {};
+      const token = d.qr_token || d.qr_code || d.qr || d.code || d.token || (typeof d === 'string' ? d : null);
+      const imageUrl = d.qr_image || d.image_url || d.qr_image_url || null;
+      const un = d.qr_unavailable || {};
+      const booking = d.booking || un.booking || null;
       let userCode = (Api.getProfile() || {}).user_code || null;
-      if (!payload && !imageUrl) {
-        if (!userCode) { const me = await Api.me(); if (me.ok && me.data) { userCode = me.data.user_code; Api.saveProfile(me.data); } }
-        payload = userCode;
-      }
+      if (!userCode) { const me = await Api.me(); if (me.ok && me.data) { userCode = me.data.user_code; Api.saveProfile(me.data); } }
       body.innerHTML = '';
-      if (!payload && !imageUrl) {
-        body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر جلب رمز الدخول') + '</div>'));
+
+      // 1) الرمز متاح الآن
+      if (token || imageUrl) {
+        body.appendChild(el('<p class="sub center">أظهر هذا الرمز عند بوّابة المركز ليُمسح عند الدخول.</p>'));
+        const card = el('<div class="qrcard"></div>');
+        body.appendChild(card);
+        if (imageUrl) { const img = el('<img alt="QR" />'); img.src = imageUrl; img.style.width = '100%'; card.appendChild(img); }
+        else { renderQR(card, token); }
+        // نافذة الصلاحية + حالة الجلسة
+        const vf = un.available_from || (booking && booking.qr_available_from);
+        const vu = un.available_until || (booking && booking.qr_available_until);
+        if (vf || vu) body.appendChild(el('<div class="qr-window ok">⏱️ صالح' + (vf ? ' من <b dir="ltr">' + esc(timeOnly(vf)) + '</b>' : '') + (vu ? ' حتى <b dir="ltr">' + esc(timeOnly(vu)) + '</b>' : '') + '</div>'));
+        if (d.active_session) body.appendChild(el('<div class="qr-window" style="border-color:var(--ok);color:var(--ok)">✅ جلستك جارية الآن</div>'));
+        else if (d.active_break) body.appendChild(el('<div class="qr-window" style="border-color:var(--amber);color:var(--amber)">☕ أنت في استراحة</div>'));
+        if (d.wifi_info && (d.wifi_info.ssid || d.wifi_info.name)) body.appendChild(el('<div class="note" style="text-align:center">📶 شبكة: <b>' + esc(d.wifi_info.ssid || d.wifi_info.name) + '</b>' + (d.wifi_info.password ? (' · كلمة المرور: <b dir="ltr">' + esc(d.wifi_info.password) + '</b>') : '') + '</div>'));
+        if (userCode) body.appendChild(el('<div class="qrcode-txt">كود العضو: <b dir="ltr">' + userCode + '</b></div>'));
+        const refresh = el('<button class="btn secondary block">↻ تحديث الرمز</button>');
+        refresh.addEventListener('click', load);
+        body.appendChild(refresh);
+        // تحديث تلقائي كل 30ث (قد يتجدّد الرمز)
+        timers.push(setTimeout(load, 30000));
         return;
       }
-      body.appendChild(el('<p class="sub center">أظهر هذا الرمز عند بوابة المركز ليُمسح عند الدخول.</p>'));
-      const card = el('<div class="qrcard"></div>');
-      body.appendChild(card);
-      if (imageUrl) { const img = el('<img alt="QR" />'); img.src = imageUrl; img.style.width = '100%'; card.appendChild(img); }
-      else { renderQR(card, payload); }
+
+      // 2) لا يوجد حجز اليوم → لا رمز
+      if (un.reason === 'no_booking_today' || (!booking && !un.available_from)) {
+        const box = el('<div class="empty"><div class="ico">🎟️</div>' + (r.message || 'الدخول يتطلب حجزاً. احجز فترة للحصول على رمز الدخول.') + '</div>');
+        body.appendChild(box);
+        const cta = el('<button class="btn block">📅 احجز مكانك الآن</button>');
+        cta.addEventListener('click', () => go('#/study-zone'));
+        body.appendChild(cta);
+        body.appendChild(el('<div class="note" style="text-align:center;margin-top:14px">ℹ️ ' + WINDOW_NOTE + '</div>'));
+        if (userCode) body.appendChild(el('<div class="qrcode-txt">كود العضو: <b dir="ltr">' + userCode + '</b></div>'));
+        return;
+      }
+
+      // 3) يوجد حجز لكن الوقت لم يحن بعد → عدّاد تنازلي حتى available_from
+      const vf = un.available_from || (booking && (booking.qr_available_from || booking.starts_at));
+      body.appendChild(el('<div class="empty" style="padding-bottom:10px"><div class="ico">⏳</div>لم يحن وقت ظهور الرمز بعد.</div>'));
+      if (booking && (booking.starts_at_label || booking.starts_at)) {
+        body.appendChild(el('<div class="qr-window">📅 حجزك: <b dir="ltr">' + esc(booking.starts_at_label || timeOnly(booking.starts_at)) + (booking.ends_at ? (' — ' + esc(booking.ends_at_label || timeOnly(booking.ends_at))) : '') + '</b></div>'));
+      }
+      const cd = el('<div class="qr-countdown"></div>');
+      body.appendChild(cd);
+      body.appendChild(el('<div class="note" style="text-align:center;margin-top:12px">ℹ️ ' + WINDOW_NOTE + '</div>'));
       if (userCode) body.appendChild(el('<div class="qrcode-txt">كود العضو: <b dir="ltr">' + userCode + '</b></div>'));
-      const refresh = el('<button class="btn secondary block" id="rf">تحديث الرمز</button>');
-      refresh.addEventListener('click', load);
-      body.appendChild(refresh);
+      const target = parseStamp(vf);
+      function tick() {
+        if (!target) { cd.textContent = ''; return; }
+        const diff = target - new Date();
+        if (diff <= 0) { cd.textContent = 'جارِ إظهار الرمز…'; load(); return; }
+        const m = Math.floor(diff / 60000), s = Math.floor((diff % 60000) / 1000);
+        cd.innerHTML = 'يظهر الرمز خلال <b dir="ltr">' + pad2(Math.floor(m / 60)) + ':' + pad2(m % 60) + ':' + pad2(s) + '</b>';
+        timers.push(setTimeout(tick, 1000));
+      }
+      tick();
     }
     load();
   }
@@ -1334,7 +1380,9 @@
   }
 
   /* ---------- صفحة ثابتة عامة (عن/شروط) ---------- */
-  function screenStaticPage(title, endpoints) {
+  // يبني المحتوى الثابت من إعدادات موحّدة GET settings → {organization, application, legal, user}
+  function looksHtml(s) { return /<[a-z][\s\S]*>/i.test(String(s || '')); }
+  function screenStaticPage(title, build) {
     const node = el(
       '<div class="page"><div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">' + title + '</h1></div>' +
       '<div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>'
@@ -1343,29 +1391,52 @@
     render(node);
     app.appendChild(bottomNav('settings'));
     const body = node.querySelector('#body');
-    (async () => {
-      const sections = [];
-      for (const ep of endpoints) {
-        const r = await Api.request(ep.path, { auth: true });
-        if (r.ok && r.data) {
-          const d = r.data;
-          let text = (typeof d === 'string') ? d : (d.content || d.body || d.text || d.description || d.value || '');
-          if (!text && Array.isArray(d)) text = d.map(x => (x.title ? ('• ' + x.title) : '') + (x.content || x.body || '')).join('\n\n');
-          if (text) sections.push([ep.label, String(text)]);
-        }
-      }
+    Api.settings().then(r => {
       body.innerHTML = '';
-      if (!sections.length) { body.appendChild(el('<div class="empty"><div class="ico">📄</div>لا يوجد محتوى متاح حاليًا.</div>')); return; }
-      sections.forEach(([lbl, txt]) => {
-        if (lbl) body.appendChild(el('<div class="sec-head">' + lbl + '</div>'));
-        const box = el('<div class="note" style="white-space:pre-wrap;line-height:1.9"></div>');
-        box.textContent = txt.replace(/<[^>]+>/g, '');
-        body.appendChild(box);
+      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">📄</div>لا يوجد محتوى متاح حاليًا.</div>')); return; }
+      const sections = build(r.data) || [];
+      const has = sections.some(s => s && (s.html || s.text || s.rows));
+      if (!has) { body.appendChild(el('<div class="empty"><div class="ico">📄</div>لا يوجد محتوى متاح حاليًا.</div>')); return; }
+      sections.forEach(s => {
+        if (!s || (!s.html && !s.text && !s.rows)) return;
+        if (s.label) body.appendChild(el('<div class="sec-head">' + s.label + '</div>'));
+        if (s.rows) {
+          s.rows.filter(x => x[2]).forEach(x => body.appendChild(el('<div class="info-row"><span class="ic">' + x[0] + '</span><div><div class="k">' + x[1] + '</div><div class="v" dir="auto">' + esc(x[2]) + '</div></div></div>')));
+        } else if (s.html && looksHtml(s.content)) {
+          const box = el('<div class="richtext"></div>');
+          box.innerHTML = s.content; // محتوى موثوق من لوحة الإدارة
+          body.appendChild(box);
+        } else {
+          const box = el('<div class="note" style="white-space:pre-wrap;line-height:1.9"></div>');
+          box.textContent = String(s.content || s.text).replace(/<[^>]+>/g, '');
+          body.appendChild(box);
+        }
       });
-    })();
+    });
   }
-  function screenAbout() { screenStaticPage('عن التطبيق والمركز', [{ path: 'settings/about-app', label: 'عن التطبيق' }, { path: 'about-app', label: '' }, { path: 'settings/about-organization', label: 'عن المركز' }, { path: 'about-organization', label: '' }]); }
-  function screenTerms() { screenStaticPage('الشروط والخصوصية', [{ path: 'settings/terms-of-service', label: 'شروط الاستخدام' }, { path: 'terms-of-service', label: '' }, { path: 'settings/privacy-policy', label: 'سياسة الخصوصية' }, { path: 'privacy-policy', label: '' }, { path: 'settings/study-zone-terms', label: 'شروط منطقة الدراسة' }, { path: 'study-zone-terms', label: '' }]); }
+  function screenAbout() {
+    screenStaticPage('عن التطبيق والمركز', (d) => {
+      const A = d.application || {}, O = d.organization || {};
+      return [
+        A.description ? { label: 'عن التطبيق', text: A.description } : null,
+        (A.version || A.developed_by) ? { rows: [['🔖', 'الإصدار', A.version], ['👨‍💻', 'تطوير', A.developed_by]] } : null,
+        O.description ? { label: 'عن المركز — ' + (O.name || ''), html: true, content: O.description } : null,
+        O.mission ? { label: 'الرسالة', text: O.mission } : null,
+        O.vision ? { label: 'الرؤية', text: O.vision } : null,
+        { label: 'معلومات التواصل', rows: [['📍', 'العنوان', O.address], ['✉️', 'البريد', O.contact_email], ['📞', 'الهاتف', O.contact_phone]] },
+      ];
+    });
+  }
+  function screenTerms() {
+    screenStaticPage('الشروط والخصوصية', (d) => {
+      const L = d.legal || {};
+      return [
+        L.terms_of_service ? { label: 'شروط الاستخدام', html: true, content: L.terms_of_service } : null,
+        L.privacy_policy ? { label: 'سياسة الخصوصية', html: true, content: L.privacy_policy } : null,
+        L.study_zone_terms_of_service ? { label: 'شروط منطقة الدراسة', html: true, content: L.study_zone_terms_of_service } : null,
+      ];
+    });
+  }
 
   /* ---------- الموجّه ---------- */
   function route() {
