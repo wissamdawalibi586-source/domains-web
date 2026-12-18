@@ -154,6 +154,9 @@
     /* ---------- تغيير نوع الحساب ---------- */
     convertibleTypes: () => request('profile/academic/convertible-types', { auth: true }),
 
+    /* ---------- سجل الإنجازات (الشارات/الشهادات) ---------- */
+    achievements: () => request('achievements-record', { auth: true }),
+
     /* ---------- منطقة الدراسة ---------- */
     szTimeline: (date) => request('study-zone/bookings/timeline' + (date ? ('?date=' + encodeURIComponent(date)) : ''), { auth: true }),
     szAvailability: () => request('study-zone/bookings/availability', { auth: true }),

@@ -664,13 +664,41 @@
         tabBody.querySelector('#edit').addEventListener('click', () => go('#/edit-profile'));
         tabBody.querySelector('#logout2').addEventListener('click', async () => { try { await Api.logout(); } catch (e) {} Api.clearTokens(); try { sessionStorage.removeItem('dw_id'); } catch (e) {} go('#/login'); });
       }
-      function renderSoon(txt) { tabBody.innerHTML = '<div class="empty"><div class="ico">🏅</div>' + txt + '</div>'; }
+      let achData = null;
+      function withAch(cb) {
+        tabBody.innerHTML = '<div class="loading-full" style="padding:24px 0"><div class="spin"></div></div>';
+        if (achData) return cb(achData);
+        Api.achievements().then(r => { achData = (r.ok && r.data) || {}; cb(achData); });
+      }
+      function renderBadges() {
+        withAch(a => {
+          const t = a.totals || {};
+          let h = '<div class="grid" style="margin-bottom:14px">' +
+            '<div class="card"><div class="muted" style="font-size:12px">ساعات التطوّع</div><div style="font-size:19px;font-weight:800;margin-top:3px">' + (t.volunteer_hours || 0) + '</div></div>' +
+            '<div class="card"><div class="muted" style="font-size:12px">تدريبات مكتملة</div><div style="font-size:19px;font-weight:800;margin-top:3px">' + (t.trainings_completed || 0) + '</div></div>' +
+            '<div class="card"><div class="muted" style="font-size:12px">أنشطة حضرتها</div><div style="font-size:19px;font-weight:800;margin-top:3px">' + (t.activities_attended || 0) + '</div></div>' +
+            '<div class="card"><div class="muted" style="font-size:12px">نقاط مكتسبة</div><div style="font-size:19px;font-weight:800;margin-top:3px;color:var(--accent-2)">' + (t.points_earned || 0) + '</div></div></div>';
+          const badges = a.badges || [];
+          h += '<div class="sec-head">الشارات</div>';
+          if (badges.length) h += '<div class="grid">' + badges.map(x => '<div class="card"><div class="ico">🏅</div><h3>' + (x.name || x.title || x.label || 'شارة') + '</h3></div>').join('') + '</div>';
+          else h += '<div class="empty"><div class="ico">🏅</div>لا توجد شارات بعد.</div>';
+          tabBody.innerHTML = h;
+        });
+      }
+      function renderCerts() {
+        withAch(a => {
+          const parts = a.participation || [];
+          if (!parts.length) { tabBody.innerHTML = '<div class="empty"><div class="ico">📜</div>لا توجد شهادات/إنجازات بعد.</div>'; return; }
+          tabBody.innerHTML = '<div class="sec-head">سجلّ المشاركات</div>' + parts.map(x =>
+            '<div class="bk"><div class="when">' + (x.title || x.track_label || 'مشاركة') + '</div><div class="meta">' + [x.track_label, x.date].filter(Boolean).join(' · ') + '</div></div>').join('');
+        });
+      }
       renderInfo();
       tabs.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
         tabs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
         if (b.dataset.t === 'info') renderInfo();
-        else if (b.dataset.t === 'badges') renderSoon('الشارات قريبًا.');
-        else renderSoon('الشهادات قريبًا.');
+        else if (b.dataset.t === 'badges') renderBadges();
+        else renderCerts();
       }));
     });
   }
@@ -891,6 +919,42 @@
     });
   }
 
+  /* ---------- تغيير نوع الحساب ---------- */
+  function screenTypeChange() {
+    const node = el('<div class="page"><div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">تغيير نوع الحساب</h1></div><div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>');
+    node.querySelector('#back').addEventListener('click', () => go('#/profile'));
+    render(node);
+    const body = node.querySelector('#body');
+    Promise.all([Api.me(), Api.convertibleTypes()]).then(([me, ct]) => {
+      const d = me.data || {};
+      const types = (ct.ok && Array.isArray(ct.data)) ? ct.data : [];
+      body.innerHTML = '<p class="sub">نوعك الحالي: <b>' + (d.user_type_label || d.academic_type || '') + '</b></p>';
+      if (d.pending_type_change) { body.appendChild(el('<div class="note">لديك طلب تغيير قيد المراجعة من الإدارة.</div>')); }
+      if (!types.length) { body.appendChild(el('<div class="empty"><div class="ico">🔁</div>لا توجد أنواع متاحة للتحويل.</div>')); return; }
+      body.appendChild(el('<div class="sec-head">اختر النوع الجديد</div>'));
+      let selected = null;
+      const list = el('<div></div>');
+      types.forEach(t => {
+        const c = el('<div class="set-item"><span>' + (t.label || t.value) + (t.required_documents_count ? (' · يتطلّب ' + t.required_documents_count + ' مستند') : '') + '</span><span class="chev">›</span></div>');
+        c.addEventListener('click', () => { selected = t.value; list.querySelectorAll('.set-item').forEach(x => x.style.borderColor = 'var(--line)'); c.style.borderColor = 'var(--accent)'; });
+        list.appendChild(c);
+      });
+      body.appendChild(list);
+      const note = el('<div class="note">بعد الإرسال، قد يحتاج طلبك لمراجعة الإدارة ورفع مستندات.</div>');
+      body.appendChild(note);
+      const btn = el('<button class="btn block" id="tcSubmit">تقديم الطلب</button>');
+      btn.addEventListener('click', async () => {
+        if (!selected) { toast('اختر نوعًا أولًا', 'err'); return; }
+        btnLoading(btn, true);
+        const r = await Api.updateProfile({ academic_type: selected, accepted_terms: true, accepted_general_terms: true, consent: true });
+        btnLoading(btn, false);
+        if (r.ok) { toast('تم إرسال الطلب ✅', 'ok'); go('#/profile'); }
+        else { toast(r.message || (r.errors && Object.values(r.errors)[0][0]) || 'تعذّر إرسال الطلب', 'err'); }
+      });
+      body.appendChild(btn);
+    });
+  }
+
   /* ---------- إضافة/توثيق البريد ---------- */
   function screenAddEmail() {
     const node = el('<div class="page"><div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">البريد الإلكتروني</h1></div><div class="pagepad" id="body"></div></div>');
@@ -974,6 +1038,8 @@
       '<div class="pagepad">' +
       '  <div class="set-item" data-nav="#/profile"><span>👤 ملفي الشخصي</span><span class="chev">›</span></div>' +
       '  <div class="set-item" data-nav="#/notifications"><span>🔔 الإشعارات</span><span class="chev">›</span></div>' +
+      '  <div class="set-item" data-nav="#/edit-profile"><span>✎ تعديل معلومات الحساب</span><span class="chev">›</span></div>' +
+      '  <div class="set-item" data-nav="#/type-change"><span>🔁 تغيير نوع الحساب</span><span class="chev">›</span></div>' +
       '  <div class="set-item" data-nav="#/about"><span>ℹ️ عن التطبيق والمركز</span><span class="chev">›</span></div>' +
       '  <div class="set-item" data-nav="#/terms"><span>📄 الشروط والخصوصية</span><span class="chev">›</span></div>' +
       '  <a class="set-item" href="android.html" target="_blank"><span>🤖 تطبيق الأندرويد</span><span class="chev">›</span></a>' +
@@ -1048,6 +1114,7 @@
       case '#/complete-profile': authed ? screenCompleteProfile() : screenLogin(); break;
       case '#/edit-profile': authed ? screenEditProfile() : screenLogin(); break;
       case '#/add-email': authed ? screenAddEmail() : screenLogin(); break;
+      case '#/type-change': authed ? screenTypeChange() : screenLogin(); break;
       case '#/notifications': screenNotifications(); break;
       case '#/settings': screenSettings(); break;
       case '#/about': authed ? screenAbout() : screenLogin(); break;
