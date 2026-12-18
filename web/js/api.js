@@ -184,6 +184,14 @@
 
     /* ---------- الفعاليات والأنشطة ---------- */
     events: () => request('activity-events', { auth: true }),
+    activities: (q) => request('activity-events' + (q ? ('?' + q) : ''), { auth: true }),
+    activityDetails: (id) => request('activity-events/' + id, { auth: true }),
+    activityEnums: () => request('activity-events/enums', { auth: true }),
+    myEnrollments: () => request('enrollments', { auth: true }),
+    // التسجيل في نشاط/فعالية (نرسل مفتاحين احتياطًا لاختلاف التسمية)
+    enroll: (activityId) => request('enrollments', { method: 'POST', auth: true, body: { activity_id: activityId, activity_event_id: activityId } }),
+    // الانسحاب/إلغاء التسجيل
+    withdraw: (enrollmentId) => request('enrollments/' + enrollmentId, { method: 'DELETE', auth: true }),
     mySessions: () => request('activities/my-sessions', { auth: true }),
     myTrainings: () => request('activities/my-trainings', { auth: true }),
     sessionQr: () => request('activities/my-sessions/qr-code', { auth: true }),

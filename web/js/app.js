@@ -448,12 +448,14 @@
       '<div class="page">' +
       '<div class="appbar center"><h1>مشاركاتي</h1></div>' +
       '<div class="pagepad">' +
+      '  <div class="set-item" id="goEnroll" style="margin-bottom:14px"><span>📋 أنشطتي وتسجيلاتي (الفعاليات والتدريبات)</span><span class="chev">›</span></div>' +
       '  <div class="tabs"><button class="on" data-t="study">حجز الدراسة</button><button data-t="sessions">جلساتي</button><button data-t="trainings">تدريباتي</button></div>' +
       '  <div id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div>' +
       '</div></div>'
     );
     render(node);
     app.appendChild(bottomNav('bookings'));
+    node.querySelector('#goEnroll').addEventListener('click', () => go('#/enrollments'));
     const body = node.querySelector('#body');
     const tabs = node.querySelectorAll('.tabs button');
     tabs.forEach(b => b.addEventListener('click', () => { tabs.forEach(x => x.classList.toggle('on', x === b)); loadTab(b.dataset.t); }));
@@ -614,24 +616,154 @@
     renderBalance();
   }
 
-  /* ---------- الفعاليات ---------- */
+  /* ---------- الفعاليات والأنشطة ---------- */
+  const ACT_TYPE_ICON = { event: '📅', training: '🎓', workshop: '🛠️', project: '💼', volunteer: '❤️', volunteer_activity: '❤️', conference: '🎤' };
+  const ACT_STATUS_COLOR = { new: 'var(--accent-2)', available: 'var(--ok)', filled: 'var(--amber)', finished: 'var(--muted)', cancelled: 'var(--danger)' };
+  const ENROLL_COLOR = { accepted: 'var(--ok)', pending_review: 'var(--amber)', waiting_list: 'var(--accent-2)', rejected: 'var(--danger)', withdrawn: 'var(--muted)', cancelled: 'var(--danger)' };
+  function esc(s) { return String(s == null ? '' : s).replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])); }
+  function statusBadge(color, label) { return '<span class="badge-status" style="background:' + color + '22;color:' + color + '">' + esc(label) + '</span>'; }
+
+  // بطاقة نشاط موحّدة (للتصفّح والتسجيلات)
+  function activityCard(a, opts) {
+    opts = opts || {};
+    const icon = ACT_TYPE_ICON[a.type] || ACT_TYPE_ICON[a.subtype] || '📌';
+    const sColor = ACT_STATUS_COLOR[a.status] || 'var(--muted)';
+    const img = a.first_image_url ? ('<img src="' + esc(a.first_image_url) + '" alt="" />') : ('<span class="ph">' + icon + '</span>');
+    const dateTxt = [a.start_date, (a.end_date && a.end_date !== a.start_date) ? ('← ' + a.end_date) : ''].filter(Boolean).join(' ');
+    const loc = a.location && (a.location.address || a.location.detailed_address);
+    const spots = (a.available_spots != null && a.capacity != null)
+      ? ('<span class="spots">المقاعد: <b>' + a.available_spots + '</b> / ' + a.capacity + '</span>')
+      : (a.capacity != null ? '<span class="spots">السعة: <b>' + a.capacity + '</b></span>' : '');
+    const card = el('<div class="act-card">' +
+      '<div class="act-banner">' + img +
+      '<span class="type-pill">' + icon + ' ' + esc(a.type_label || a.subtype_label || 'نشاط') + '</span>' +
+      (a.status_label ? '<span class="status-pill" style="background:' + sColor + ';color:#fff">' + esc(a.status_label) + '</span>' : '') +
+      '</div>' +
+      '<div class="act-body"><div class="act-title">' + esc(a.title || 'نشاط') + '</div>' +
+      (dateTxt ? '<div class="act-meta"><span class="mi">📆</span>' + esc(dateTxt) + (a.total_hours ? (' · ' + a.total_hours + ' ساعة') : '') + '</div>' : '') +
+      (loc ? '<div class="act-meta"><span class="mi">📍</span>' + esc(loc) + '</div>' : '') +
+      (a.facilitator ? '<div class="act-meta"><span class="mi">👤</span>' + esc(a.facilitator) + '</div>' : '') +
+      '<div class="act-foot">' + (opts.footLeft || spots) + (opts.footRight || '') + '</div>' +
+      '</div></div>');
+    if (a.id != null && opts.link !== false) card.addEventListener('click', () => go('#/activity/' + a.id));
+    return card;
+  }
+
   function screenEvents() {
     const node = el(
-      '<div class="screen" style="padding:0">' +
-      '<div class="topbar"><button class="back" id="back">→</button><h2>الفعاليات والورش</h2></div>' +
-      '<div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>'
+      '<div class="page">' +
+      '<div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">الفعاليات والأنشطة</h1></div>' +
+      '<div class="pagepad">' +
+      '  <div class="set-item" data-nav="#/enrollments" style="margin-bottom:14px"><span>📋 أنشطتي وتسجيلاتي</span><span class="chev">›</span></div>' +
+      '  <div id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div>' +
+      '</div></div>'
     );
     node.querySelector('#back').addEventListener('click', () => go('#/'));
+    node.querySelectorAll('[data-nav]').forEach(x => x.addEventListener('click', () => go(x.dataset.nav)));
+    render(node);
+    app.appendChild(bottomNav('home'));
+    const body = node.querySelector('#body');
+    Api.activities().then(r => {
+      body.innerHTML = '';
+      const list = (r.data && (Array.isArray(r.data) ? r.data : (r.data.events || r.data.activities || r.data.data))) || [];
+      if (!r.ok) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
+      if (!Array.isArray(list) || !list.length) { body.appendChild(el('<div class="empty"><div class="ico">📅</div>لا توجد فعاليات متاحة حاليًا.<br>تابعنا — ستظهر الفعاليات والورش الجديدة هنا.</div>')); return; }
+      list.forEach(a => body.appendChild(activityCard(a)));
+    });
+  }
+
+  /* ---------- تفاصيل نشاط ---------- */
+  function screenActivityDetails(id) {
+    const node = el(
+      '<div class="page">' +
+      '<div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">تفاصيل النشاط</h1></div>' +
+      '<div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>'
+    );
+    node.querySelector('#back').addEventListener('click', () => history.back());
     render(node);
     const body = node.querySelector('#body');
-    Api.events().then(r => {
+    Api.activityDetails(id).then(r => {
       body.innerHTML = '';
-      const list = (r.data && (r.data.events || r.data)) || [];
-      if (!r.ok) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
-      if (!Array.isArray(list) || !list.length) { body.appendChild(el('<div class="empty"><div class="ico">📅</div>لا توجد فعاليات متاحة حالياً.</div>')); return; }
-      list.forEach(ev => {
-        const card = el('<div class="bk"><div class="when">' + (ev.title || ev.name || 'فعالية') + '</div><div class="meta">' + (ev.starts_at_label || ev.date || '') + '</div></div>');
-        body.appendChild(card);
+      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر تحميل النشاط') + '</div>')); return; }
+      const a = r.data.activity || r.data;
+      const icon = ACT_TYPE_ICON[a.type] || '📌';
+      const sColor = ACT_STATUS_COLOR[a.status] || 'var(--muted)';
+      const img = a.first_image_url ? ('<div class="act-banner detail-hero"><img src="' + esc(a.first_image_url) + '" alt="" /></div>') : ('<div class="act-banner detail-hero"><span class="ph">' + icon + '</span></div>');
+      body.appendChild(el(img));
+      const head = el('<div style="margin-top:14px">' +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">' +
+        '<span class="ch" style="background:var(--surface-2);border-radius:20px;padding:5px 12px;font-size:13px;font-weight:700">' + icon + ' ' + esc(a.type_label || a.subtype_label || 'نشاط') + '</span>' +
+        (a.status_label ? statusBadge(sColor, a.status_label) : '') + '</div>' +
+        '<h2 style="font-size:21px;font-weight:800;line-height:1.35;margin:0">' + esc(a.title || 'نشاط') + '</h2></div>');
+      body.appendChild(head);
+
+      const chips = [];
+      if (a.start_date) chips.push('📆 ' + a.start_date + (a.end_date && a.end_date !== a.start_date ? (' ← ' + a.end_date) : ''));
+      if (a.total_hours) chips.push('⏱️ ' + a.total_hours + ' ساعة' + (a.total_days > 1 ? (' · ' + a.total_days + ' أيام') : ''));
+      if (a.location && (a.location.address || a.location.detailed_address)) chips.push('📍 ' + [a.location.address, a.location.detailed_address].filter(Boolean).join(' - '));
+      if (a.facilitator) chips.push('👤 ' + a.facilitator);
+      if (a.capacity != null) chips.push('👥 السعة ' + a.capacity + (a.available_spots != null ? (' · متاح ' + a.available_spots) : ''));
+      if (a.enrollment_type_label) chips.push('✅ ' + a.enrollment_type_label);
+      if (a.token_rules && a.token_rules.join_cost) chips.push('🎟️ التكلفة ' + a.token_rules.join_cost + ' توكِن');
+      if (a.token_rules && a.token_rules.reward) chips.push('🎁 مكافأة ' + a.token_rules.reward);
+      if (chips.length) body.appendChild(el('<div class="chipline">' + chips.map(c => '<span class="ch">' + esc(c) + '</span>').join('') + '</div>'));
+
+      if (a.description) { body.appendChild(el('<div class="sec-head">الوصف</div>')); const d = el('<div class="note" style="white-space:pre-wrap;line-height:1.9"></div>'); d.textContent = a.description; body.appendChild(d); }
+
+      // زر التسجيل / الحالة
+      const canJoin = a.joining_enabled === true && !a.is_full && a.status !== 'finished' && a.status !== 'cancelled' && !a.is_enrollment_closed;
+      const foot = el('<div style="margin-top:18px"></div>');
+      if (canJoin) {
+        const btn = el('<button class="btn block">' + (a.enrollment_type === 'manual_approval' || a.enrollment_type === 'request_approval' ? '📨 طلب الانضمام' : '✅ ' + (a.joining_label || 'انضمام')) + '</button>');
+        let armed = false;
+        btn.addEventListener('click', async () => {
+          if (!armed) { armed = true; btn.textContent = 'اضغط للتأكيد'; setTimeout(() => { if (btn) { armed = false; btn.textContent = '✅ تأكيد الانضمام'; } }, 4000); return; }
+          btnLoading(btn, true);
+          const rr = await Api.enroll(a.id);
+          btnLoading(btn, false);
+          if (rr.ok) { toast('تم تسجيلك ✅', 'ok'); go('#/enrollments'); return; }
+          if (needsTerms(rr)) { termsFlow(async () => { const r2 = await Api.enroll(a.id); if (r2.ok) { toast('تم تسجيلك ✅', 'ok'); go('#/enrollments'); } else toast(r2.message || 'تعذّر التسجيل', 'err'); }); return; }
+          armed = false; btn.textContent = '✅ انضمام';
+          toast(rr.message || (rr.errors && Object.values(rr.errors)[0][0]) || 'تعذّر التسجيل', 'err');
+        });
+        foot.appendChild(btn);
+      } else {
+        const note = a.joining_note || (a.is_full ? 'اكتمل العدد.' : (a.status === 'finished' ? 'انتهى هذا النشاط.' : 'التسجيل غير متاح حاليًا.'));
+        foot.appendChild(el('<div class="note" style="text-align:center;color:var(--muted)">🔒 ' + esc(note) + '</div>'));
+      }
+      body.appendChild(foot);
+    });
+  }
+
+  /* ---------- أنشطتي وتسجيلاتي ---------- */
+  function screenEnrollments() {
+    const node = el(
+      '<div class="page">' +
+      '<div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">أنشطتي وتسجيلاتي</h1></div>' +
+      '<div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>'
+    );
+    node.querySelector('#back').addEventListener('click', () => history.back());
+    render(node);
+    app.appendChild(bottomNav('bookings'));
+    const body = node.querySelector('#body');
+    Api.myEnrollments().then(r => {
+      body.innerHTML = '';
+      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
+      const st = r.data.stats || {};
+      const list = r.data.enrollments || r.data.data || [];
+      body.appendChild(el('<div class="statgrid">' +
+        '<div class="statcard"><div class="lbl">أنشطة حضرتها</div><div class="num">' + (st.attended_activities_count || 0) + '</div></div>' +
+        '<div class="statcard"><div class="lbl">ساعات الحضور</div><div class="num" style="color:var(--accent-2)">' + (st.attended_hours || 0) + '<small> س</small></div></div>' +
+        '</div>'));
+      if (!list.length) { body.appendChild(el('<div class="empty"><div class="ico">📋</div>لم تسجّل في أي نشاط بعد.<br>تصفّح الفعاليات وسجّل من هناك.</div>')); return; }
+      body.appendChild(el('<div class="sec-head">تسجيلاتي</div>'));
+      list.forEach(en => {
+        const a = en.activity || {};
+        const eColor = ENROLL_COLOR[en.simple_status || en.status] || 'var(--muted)';
+        const footRight = statusBadge(eColor, en.status_label || en.simple_status_label || en.status);
+        const footLeft = (en.attendance_percentage != null)
+          ? ('<span class="spots">الحضور: <b>' + en.attendance_percentage + '%</b></span>') : '<span></span>';
+        body.appendChild(activityCard(a, { footLeft: footLeft, footRight: footRight }));
       });
     });
   }
@@ -1240,12 +1372,17 @@
     const h = location.hash || '#/';
     const authed = Api.isLoggedIn();
     if (!authed && h !== '#/login' && h !== '#/otp') { go('#/login'); return; }
+    // مسارات ذات معرّف
+    const mAct = h.match(/^#\/activity\/(.+)$/);
+    if (mAct) { authed ? screenActivityDetails(decodeURIComponent(mAct[1])) : screenLogin(); return; }
     switch (h) {
       case '#/login': screenLogin(); break;
       case '#/otp': screenOtp(); break;
       case '#/': authed ? screenHome() : screenLogin(); break;
       case '#/study-zone': screenStudyZone(); break;
       case '#/events': screenEvents(); break;
+      case '#/activities': screenEvents(); break;
+      case '#/enrollments': authed ? screenEnrollments() : screenLogin(); break;
       case '#/bookings': screenBookings(); break;
       case '#/tokens': authed ? screenTokens() : screenLogin(); break;
       case '#/qr': screenQr(); break;
