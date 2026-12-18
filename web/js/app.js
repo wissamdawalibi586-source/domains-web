@@ -63,6 +63,37 @@
   }
   function needsTerms(r) { return r && !r.ok && /terms|الشروط|conditions|accept the terms/i.test((r.message || '') + JSON.stringify(r.errors || '')); }
 
+  /* تدفّق تعديل حجز قائم (تغيير وقت البدء/الانتهاء في نفس اليوم) */
+  function editBookingFlow(b, reload) {
+    const dpart = (s) => { const m = String(s || '').match(/^(\d{4}-\d{2}-\d{2})/); return m ? m[1] : ''; };
+    const tpart = (s) => { const m = String(s || '').match(/(\d{1,2}):(\d{2})/); return m ? (m[1].padStart(2, '0') + ':' + m[2]) : ''; };
+    const date = b.date || dpart(b.starts_at) || dpart(b.starts_at_label);
+    const t1 = tpart(b.starts_at) || tpart(b.starts_at_label);
+    const t2 = tpart(b.ends_at) || tpart(b.ends_at_label);
+    const w = modal('تعديل الحجز',
+      '<div class="muted" style="font-size:13px;margin-bottom:14px">عدّل وقت البدء والانتهاء لحجز يوم <b dir="ltr">' + (date || '—') + '</b>. التعديل متاح لليوم نفسه.</div>' +
+      '<div class="field"><label>وقت البدء</label><input class="input" id="eStart" type="time" value="' + t1 + '" step="1800" /></div>' +
+      '<div class="field"><label>وقت الانتهاء</label><input class="input" id="eEnd" type="time" value="' + t2 + '" step="1800" /></div>' +
+      '<div class="err" id="eErr" style="color:var(--danger);font-size:13px;display:none;margin-top:4px"></div>');
+    const foot = w.querySelector('.modal-f');
+    foot.style.display = 'flex'; foot.style.gap = '10px';
+    foot.innerHTML = '<button class="btn secondary" id="eCancel" style="flex:1">إلغاء</button><button class="btn" id="eSave" style="flex:1">حفظ التعديل</button>';
+    const errEl = w.querySelector('#eErr');
+    w.querySelector('#eCancel').addEventListener('click', closeModal);
+    w.querySelector('#eSave').addEventListener('click', async () => {
+      const s = w.querySelector('#eStart').value, e = w.querySelector('#eEnd').value;
+      errEl.style.display = 'none';
+      if (!s || !e) { errEl.textContent = 'أدخل وقت البدء والانتهاء.'; errEl.style.display = 'block'; return; }
+      if (e <= s) { errEl.textContent = 'وقت الانتهاء يجب أن يكون بعد البدء.'; errEl.style.display = 'block'; return; }
+      const save = w.querySelector('#eSave'); btnLoading(save, true);
+      const r = await Api.szEditBooking(b.id, date + ' ' + s + ':00', date + ' ' + e + ':00');
+      btnLoading(save, false);
+      if (r.ok) { closeModal(); toast('تم تعديل الحجز ✅', 'ok'); if (reload) reload(); return; }
+      errEl.textContent = r.message || (r.errors && Object.values(r.errors)[0][0]) || 'تعذّر تعديل الحجز.';
+      errEl.style.display = 'block';
+    });
+  }
+
   const brandTop = '<div class="brand"><img src="icons/logo.png" alt="Domains" /><h1>دومينز</h1><p>إنشاء الحساب والحجز</p></div>';
 
   /* ---------- شاشة الدخول/التسجيل (مطابقة للتطبيق) ---------- */
@@ -457,6 +488,12 @@
           const status = b.status_label || b.status || '';
           const color = b.status_color || 'var(--surface-2)';
           const card = el('<div class="bk"><div class="when">' + (b.date || '') + '</div><div class="meta">' + when + '</div>' + (status ? ('<span class="tag" style="background:' + color + '33;color:' + color + '">' + status + '</span>') : '') + '</div>');
+          const editable = (b.id != null) && !b.is_past && (b.status !== 'cancelled') && (b.can_edit !== false) && (b.is_editable !== false);
+          if (editable) {
+            const eb = el('<button class="btn secondary" style="min-height:40px;margin-top:6px">✎ تعديل الحجز</button>');
+            eb.addEventListener('click', () => editBookingFlow(b, loadStudy));
+            card.appendChild(eb);
+          }
           const canCancel = b.can_cancel !== false && b.is_cancellable !== false && (b.id != null) && !b.is_past && (b.status !== 'cancelled');
           if (canCancel) {
             const cb = el('<button class="btn ghost" style="min-height:40px;margin-top:6px">إلغاء الحجز</button>');
@@ -475,6 +512,106 @@
       });
     }
     loadTab('study');
+  }
+
+  /* ---------- سجل منطقة الدراسة (الرصيد + الدخول والخروج) ---------- */
+  // يحلّل "YYYY-MM-DD hh:mm AM/PM" إلى كائن Date (أو null)
+  function parseStamp(s) {
+    if (!s) return null;
+    const m = String(s).match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2})(?:\s*([APap][Mm]))?/);
+    if (!m) return null;
+    let h = +m[4]; const ap = (m[6] || '').toUpperCase();
+    if (ap === 'PM' && h < 12) h += 12; if (ap === 'AM' && h === 12) h = 0;
+    return new Date(+m[1], +m[2] - 1, +m[3], h, +m[5]);
+  }
+  function timeOnly(s) { const m = String(s || '').match(/(\d{1,2}:\d{2}\s*[APap]?[Mm]?)\s*$/); return m ? m[1].replace(/\s+/g, ' ').replace('AM', 'ص').replace('PM', 'م') : (s || ''); }
+  function dateOnly(s) { const m = String(s || '').match(/^(\d{4}-\d{2}-\d{2})/); return m ? m[1] : (s || ''); }
+  function durLabel(a, b) {
+    if (!a || !b) return '';
+    let mins = Math.round((b - a) / 60000); if (mins < 0) mins = 0;
+    const h = Math.floor(mins / 60), mm = mins % 60;
+    if (!h && !mm) return 'لحظات';
+    return (h ? (h + ' س ') : '') + (mm ? (mm + ' د') : '').trim();
+  }
+  const TX_ICON = { charge: '💰', gift: '🎁', monthly_expiry: '⌛', library_use: '📖', booking_prepayment: '📅', penalty: '⚠️', refund: '↩️' };
+
+  function screenTokens() {
+    const node = el(
+      '<div class="page">' +
+      '<div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">سجل منطقة الدراسة</h1></div>' +
+      '<div class="pagepad">' +
+      '  <div class="tabs"><button class="on" data-t="balance">سجل الرصيد</button><button data-t="entry">الدخول والخروج</button></div>' +
+      '  <div id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div>' +
+      '</div></div>'
+    );
+    node.querySelector('#back').addEventListener('click', () => history.back());
+    render(node);
+    app.appendChild(bottomNav('home'));
+    const body = node.querySelector('#body');
+    const tabs = node.querySelectorAll('.tabs button');
+    let cache = null;
+    function spinner() { body.innerHTML = '<div class="loading-full" style="padding:30px 0"><div class="spin"></div></div>'; }
+    function empty(ic, t) { body.innerHTML = ''; body.appendChild(el('<div class="empty"><div class="ico">' + ic + '</div>' + t + '</div>')); }
+
+    function withData(cb) {
+      if (cache) return cb(cache);
+      spinner();
+      Api.szTokens().then(r => { cache = (r.ok && r.data) || { _err: r.message }; cb(cache); });
+    }
+
+    function renderBalance() {
+      withData(d => {
+        if (d._err) return empty('⚠️', d._err || 'تعذّر تحميل السجل');
+        const st = d.stats || {};
+        const txs = d.transactions || [];
+        let h = '<div class="statgrid">' +
+          '<div class="statcard hero"><div class="lbl">الرصيد الحالي</div><div class="num">' + (st.current_balance_tokens != null ? st.current_balance_tokens : '—') + ' <small>توكِن</small></div></div>' +
+          '<div class="statcard"><div class="lbl">مشحون هذا الشهر</div><div class="num" style="color:var(--ok)">+' + (st.earned_tokens_this_month || 0) + '</div></div>' +
+          '<div class="statcard"><div class="lbl">مستخدَم هذا الشهر</div><div class="num" style="color:var(--danger)">' + (st.used_tokens_this_month ? '−' + st.used_tokens_this_month : 0) + '</div></div>' +
+          '</div>';
+        if (st.next_expiration_at) h += '<div class="note" style="font-size:13px;text-align:center;margin-bottom:6px">⌛ تجديد الرصيد الشهري في <b dir="ltr">' + st.next_expiration_at + '</b></div>';
+        h += '<div class="sec-head">كل الحركات</div>';
+        if (!txs.length) { empty('🧾', 'لا توجد حركات بعد.'); return; }
+        h += txs.map(txRow).join('');
+        body.innerHTML = h;
+      });
+    }
+    function txRow(t) {
+      const ic = TX_ICON[t.transaction_type] || '🔁';
+      const amt = +t.amount || 0;
+      const cls = amt > 0 ? 'pos' : (amt < 0 ? 'neg' : '');
+      const amtTxt = (amt > 0 ? '+' : '') + amt;
+      const meta = [t.transaction_type_label, t.created_at].filter(Boolean).join(' · ');
+      return '<div class="log-row"><div class="lic">' + ic + '</div>' +
+        '<div class="lmain"><div class="ltitle">' + (t.title || t.transaction_type_label || 'حركة') + '</div>' +
+        '<div class="lmeta">' + meta + '</div></div>' +
+        '<div class="lamt ' + cls + '">' + (amt ? amtTxt : '0') + '<span class="lbal">الرصيد ' + (t.balance_after != null ? t.balance_after : '') + '</span></div></div>';
+    }
+
+    function renderEntry() {
+      withData(d => {
+        if (d._err) return empty('⚠️', d._err || 'تعذّر تحميل السجل');
+        const sessions = (d.transactions || []).filter(t => t.session && (t.session.from || t.session.to));
+        if (!sessions.length) { empty('🚪', 'لا توجد جلسات دخول/خروج مسجّلة بعد.'); return; }
+        body.innerHTML = '<div class="sec-head">جلسات الدخول والخروج</div>' + sessions.map(t => {
+          const a = parseStamp(t.session.from), b = parseStamp(t.session.to);
+          const dur = durLabel(a, b);
+          const auto = /إغلاق تلقائي|لم يتم تسجيل الخروج/.test(t.title || '');
+          const cost = (+t.amount || 0);
+          return '<div class="log-row"><div class="lic">' + (auto ? '⚠️' : '📖') + '</div>' +
+            '<div class="lmain"><div class="ltitle">' + dateOnly(t.session.from) + (dur ? ' · <span style="color:var(--muted);font-weight:600">' + dur + '</span>' : '') + '</div>' +
+            '<div class="session-span"><span class="in">' + timeOnly(t.session.from) + '</span><span class="arr">←</span><span class="out">' + timeOnly(t.session.to) + '</span></div>' +
+            (auto ? '<div class="lmeta">⚠️ أُغلقت تلقائيًّا (لم يُسجَّل الخروج)</div>' : '') + '</div>' +
+            '<div class="lamt ' + (cost < 0 ? 'neg' : '') + '">' + (cost ? cost : '0') + '<span class="lbal">توكِن</span></div></div>';
+        }).join('');
+      });
+    }
+
+    tabs.forEach(b => b.addEventListener('click', () => {
+      tabs.forEach(x => x.classList.toggle('on', x === b));
+      b.dataset.t === 'balance' ? renderBalance() : renderEntry();
+    }));
+    renderBalance();
   }
 
   /* ---------- الفعاليات ---------- */
@@ -1038,6 +1175,7 @@
       '<div class="pagepad">' +
       '  <div class="set-item" data-nav="#/profile"><span>👤 ملفي الشخصي</span><span class="chev">›</span></div>' +
       '  <div class="set-item" data-nav="#/notifications"><span>🔔 الإشعارات</span><span class="chev">›</span></div>' +
+      '  <div class="set-item" data-nav="#/tokens"><span>🕒 سجل منطقة الدراسة</span><span class="chev">›</span></div>' +
       '  <div class="set-item" data-nav="#/edit-profile"><span>✎ تعديل معلومات الحساب</span><span class="chev">›</span></div>' +
       '  <div class="set-item" data-nav="#/type-change"><span>🔁 تغيير نوع الحساب</span><span class="chev">›</span></div>' +
       '  <div class="set-item" data-nav="#/about"><span>ℹ️ عن التطبيق والمركز</span><span class="chev">›</span></div>' +
@@ -1109,6 +1247,7 @@
       case '#/study-zone': screenStudyZone(); break;
       case '#/events': screenEvents(); break;
       case '#/bookings': screenBookings(); break;
+      case '#/tokens': authed ? screenTokens() : screenLogin(); break;
       case '#/qr': screenQr(); break;
       case '#/profile': screenProfile(); break;
       case '#/complete-profile': authed ? screenCompleteProfile() : screenLogin(); break;

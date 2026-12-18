@@ -164,6 +164,8 @@
     szMyBookings: () => request('study-zone/bookings', { auth: true }),
     szBook: (startsAt, endsAt, acceptedTerms) => request('study-zone/bookings', { method: 'POST', auth: true, body: Object.assign({ starts_at: startsAt, ends_at: endsAt }, acceptedTerms ? { accepted_terms: true, agree_terms: true, terms_accepted: true } : {}) }),
     szCancel: (id) => request('study-zone/bookings/' + id, { method: 'DELETE', auth: true }),
+    // تعديل حجز قائم (تغيير وقت البدء/الانتهاء). المسار في التطبيق: study-zone/booking/edit
+    szEditBooking: (id, startsAt, endsAt) => request('study-zone/booking/edit', { method: 'PUT', auth: true, body: { booking_id: id, id: id, starts_at: startsAt, ends_at: endsAt } }),
     szQrCode: () => request('study-zone/qr-code', { auth: true }),
     szTermsText: () => request('settings/study-zone-terms', { auth: true }),
     bookingTermsText: () => request('study-zone/bookings/terms', { auth: true }),
