@@ -261,6 +261,7 @@
     node.querySelector('#bell').addEventListener('click', () => go('#/notifications'));
     render(node);
     app.appendChild(bottomNav('home'));
+    maybeShowInstallHint();
     // الرصيد وحالة القاعة
     Api.szTokens().then(r => { if (r.ok && r.data && r.data.stats) node.querySelector('#bal').innerHTML = r.data.stats.current_balance_tokens + ' توكِنز<small>الرصيد المتبقّي</small>'; });
     Api.szTimeline().then(r => {
@@ -768,43 +769,51 @@
     });
   }
 
-  /* ---------- شاشة تشخيص شاملة (مؤقتة) لمسح الواجهة ---------- */
-  function screenDebug() {
-    // تجربة نقاط تسجيل الموافقة على الشروط (آمنة: بلا بيانات تُتلِف الملف)
-    const T = { accepted_terms: true, agree_terms: true, terms_accepted: true };
-    const probes = [
-      ['GET', 'study-zone/token-transactions'],
-      ['GET', 'settings/accept-terms'],
-      ['POST', 'account/accept-terms', T],
-      ['POST', 'profile/accept-terms', T],
-      ['POST', 'terms/accept', T],
-      ['POST', 'me/accept-terms', T],
-      ['POST', 'account/terms/accept', T],
-      ['POST', 'settings/accept-terms', T],
-      ['PUT', 'account/accept-terms', T],
-      ['PUT', 'account', T],
-      ['POST', 'account/general-terms/accept', T],
-      ['POST', 'general-terms/accept', T],
-      ['GET', 'study-zone/token-transactions'],
-    ];
+  /* ---------- دليل تثبيت التطبيق (iPhone / Android) ---------- */
+  function isIOS() { return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function isStandalone() { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; }
+  function screenInstall() {
+    const ios = isIOS();
+    const step = (n, t) => '<div class="info-row"><span class="ic" style="background:var(--accent);color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800">' + n + '</span><div><div class="v" dir="auto" style="font-weight:600">' + t + '</div></div></div>';
     const node = el(
-      '<div class="screen" style="padding:0">' +
-      '<div class="topbar"><button class="back" id="back">→</button><h2>تشخيص (مؤقت)</h2></div>' +
-      '<div class="pagepad"><p class="sub">صوّر الصناديق كلها وأرسلها. (قد تُسجَّل موافقة الشروط تلقائيًّا أثناء هذا الفحص.)</p><div id="out"></div></div></div>'
+      '<div class="page">' +
+      '<div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">تثبيت التطبيق</h1></div>' +
+      '<div class="pagepad">' +
+      (isStandalone() ? '<div class="qr-window ok" style="max-width:none">✅ التطبيق مُثبَّت ويعمل من الشاشة الرئيسية.</div>' : '') +
+      '<div class="bigcard" style="margin-bottom:16px">' +
+      '<div style="font-weight:800;margin-bottom:4px">📲 أضِف دومينز إلى شاشتك الرئيسية</div>' +
+      '<div class="muted" style="font-size:13.5px">ثبّت الموقع كتطبيق ليفتح بملء الشاشة بأيقونة مستقلّة — دون متجر التطبيقات.</div>' +
+      '</div>' +
+      '<div class="sec-head">📱 على iPhone / iPad (Safari)</div>' +
+      step('1', 'افتح الموقع في متصفّح <b>Safari</b>.') +
+      step('2', 'اضغط زر المشاركة <b>⬆︎</b> (المربّع مع السهم للأعلى) في شريط Safari السفلي.') +
+      step('3', 'اختر <b>«إضافة إلى الشاشة الرئيسية» (Add to Home Screen)</b>.') +
+      step('4', 'اضغط <b>«إضافة»</b> — ستظهر أيقونة دومينز على شاشتك.') +
+      '<div class="sec-head">🤖 على Android (Chrome)</div>' +
+      step('1', 'افتح الموقع في <b>Chrome</b>.') +
+      step('2', 'اضغط قائمة النقاط الثلاث <b>⋮</b> أعلى اليمين.') +
+      step('3', 'اختر <b>«تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»</b>.') +
+      '<a class="btn secondary block mt" href="android.html" target="_blank" style="text-decoration:none">🤖 تنزيل تطبيق الأندرويد (APK)</a>' +
+      '</div></div>'
     );
-    node.querySelector('#back').addEventListener('click', () => go('#/'));
+    node.querySelector('#back').addEventListener('click', () => history.back());
     render(node);
-    const out = node.querySelector('#out');
-    (async () => {
-      for (const [m, p, b] of probes) {
-        const box = el('<div class="note" style="white-space:pre-wrap;word-break:break-word;direction:ltr;text-align:left;font-family:monospace;font-size:10.5px"></div>');
-        box.textContent = m + ' ' + p + ' …'; out.appendChild(box);
-        const r = await Api.request(p, { method: m, auth: true, body: b || null });
-        let body = ''; try { body = JSON.stringify(r.raw !== undefined ? r.raw : r.data); } catch (e) { body = String(r.message); }
-        if (body && body.length > 300) body = body.slice(0, 300) + '…';
-        box.textContent = '[' + r.status + '] ' + m + ' ' + p + '\n' + body;
-      }
-    })();
+    app.appendChild(bottomNav('settings'));
+    void ios;
+  }
+
+  // تلميح تثبيت لمستخدمي iOS Safari (مرّة واحدة، قابل للإغلاق)
+  function maybeShowInstallHint() {
+    try {
+      if (!isIOS() || isStandalone()) return;
+      if (localStorage.getItem('dw_install_hint') === 'dismissed') return;
+      if (document.querySelector('.install-hint')) return;
+      const hint = el('<div class="install-hint">📲 ثبّت دومينز على شاشتك: المشاركة ⬆︎ ← «إضافة إلى الشاشة الرئيسية» '
+        + '<a id="ihmore">التفاصيل</a><button id="ihx" aria-label="إغلاق">✕</button></div>');
+      document.body.appendChild(hint);
+      hint.querySelector('#ihx').addEventListener('click', () => { try { localStorage.setItem('dw_install_hint', 'dismissed'); } catch (e) {} hint.remove(); });
+      hint.querySelector('#ihmore').addEventListener('click', () => { hint.remove(); go('#/install'); });
+    } catch (e) {}
   }
 
   /* ---------- مولّد QR ---------- */
@@ -1359,7 +1368,7 @@
       '  <div class="set-item" data-nav="#/about"><span>ℹ️ عن التطبيق والمركز</span><span class="chev">›</span></div>' +
       '  <div class="set-item" data-nav="#/terms"><span>📄 الشروط والخصوصية</span><span class="chev">›</span></div>' +
       '  <a class="set-item" href="android.html" target="_blank"><span>🤖 تطبيق الأندرويد</span><span class="chev">›</span></a>' +
-      '  <div class="set-item" data-nav="#/debug"><span>🔧 تشخيص (مؤقت)</span><span class="chev">›</span></div>' +
+      '  <div class="set-item" data-nav="#/install"><span>📲 تثبيت التطبيق على الجهاز</span><span class="chev">›</span></div>' +
       '  <div class="set-item" id="logout"><span>🚪 تسجيل الخروج</span><span class="chev">›</span></div>' +
       '  <div class="set-item danger" id="del"><span>🗑️ حذف الحساب</span><span class="chev">›</span></div>' +
       '  <div class="ver-line">دومينز ويب — الإصدار 1.0</div>' +
@@ -1466,7 +1475,7 @@
       case '#/settings': screenSettings(); break;
       case '#/about': authed ? screenAbout() : screenLogin(); break;
       case '#/terms': authed ? screenTerms() : screenLogin(); break;
-      case '#/debug': authed ? screenDebug() : screenLogin(); break;
+      case '#/install': authed ? screenInstall() : screenInstall(); break;
       default: authed ? screenHome() : screenLogin();
     }
   }
