@@ -366,14 +366,56 @@
       });
     }
 
+    // عرض كل فترات اليوم بحالاتها (قراءة) + مفتاح الألوان
+    function renderSlotOverview(slots, legend) {
+      if (!slots.length) return;
+      bodyEl.appendChild(el('<div class="seclabel">فترات اليوم</div>'));
+      slots.forEach(s => {
+        const color = s.status_color || '#9CA3AF';
+        const seats = (s.available_seats != null) ? (s.available_seats + ' مقعد متاح') : '';
+        const meta = [s.status_label, seats].filter(Boolean).join(' · ');
+        const row = el('<div class="sz-slot' + (s.is_past ? ' past' : '') + '">' +
+          '<span class="dot" style="background:' + color + '"></span>' +
+          '<div class="sz-slot-main"><div class="sz-slot-time" dir="ltr">' + esc(s.starts_at_short || '') + ' — ' + esc(s.ends_at_short || '') + '</div>' +
+          (meta ? '<div class="sz-slot-meta">' + esc(meta) + '</div>' : '') + '</div>' +
+          (s.prepaid_tokens_per_slot != null ? '<span class="sz-slot-cost">' + s.prepaid_tokens_per_slot + ' توكِن</span>' : '') +
+          '</div>');
+        bodyEl.appendChild(row);
+      });
+    }
+
     function renderDay(data) {
       bodyEl.innerHTML = '';
-      if (data.is_closed) { bodyEl.appendChild(el('<div class="empty"><div class="ico">🔒</div>المكان مغلق في هذا اليوم</div>')); return; }
+      if (data.is_closed) { bodyEl.appendChild(el('<div class="empty"><div class="ico">🔒</div>المكان مغلق في هذا اليوم.</div>')); return; }
       const slot = data.slot_minutes || state.settings.slot_minutes || 30;
       const maxMin = (state.settings.max_booking_hours || 4) * 60;
       const tokVal = state.settings.token_value_minutes || 30;
-      const sel = (data.slots || []).filter(s => s.is_selectable);
-      if (!sel.length) { bodyEl.appendChild(el('<div class="empty"><div class="ico">🕒</div>لا توجد فترات متاحة للحجز في هذا اليوم</div>')); return; }
+      const slots = data.slots || [];
+      const summary = data.summary || {};
+      const bookingAllowed = data.booking_allowed !== false;
+      const sel = slots.filter(s => s.is_selectable);
+
+      // لا توجد فترات قابلة للحجز → لافتة تشرح السبب + عرض الفترات بحالاتها
+      if (!sel.length) {
+        const byStatus = summary.by_status || {};
+        const hasAvail = (byStatus.available || 0) > 0 || slots.some(s => s.status === 'available' && !s.is_past);
+        const total = summary.total_slots || slots.length;
+        const allPast = total > 0 && (summary.past_slots || 0) >= total;
+        let ic = '🕒', msg = 'لا توجد فترات متاحة للحجز في هذا اليوم.';
+        if (!bookingAllowed && total) {
+          ic = '⏸️'; msg = 'الحجز عبر التطبيق متوقّف حاليًا في المركز' + (hasAvail ? '، رغم توفّر مقاعد شاغرة.' : '.') + '<br><span style="font-size:12.5px;opacity:.85">حاول لاحقًا أو راجع إدارة المركز.</span>';
+        } else if (allPast) {
+          ic = '🌙'; msg = 'انتهت فترات الحجز لهذا اليوم.';
+        } else if (hasAvail) {
+          ic = '🔒'; msg = 'الفترات مكتملة أو غير قابلة للحجز حاليًا.';
+        }
+        bodyEl.appendChild(el('<div class="sz-banner"><div class="ico">' + ic + '</div><div>' + msg + '</div></div>'));
+        renderSlotOverview(slots, data.legend);
+        return;
+      }
+
+      // يوجد فترات قابلة للحجز → نظرة عامة ثم مُنتقي الحجز
+      renderSlotOverview(slots, data.legend);
 
       // خلايا ٣٠ دقيقة القابلة للحجز
       let cells = [];
