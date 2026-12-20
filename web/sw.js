@@ -1,5 +1,5 @@
 /* Service Worker — قشرة التطبيق فقط. لا نُخزّن طلبات الـ API. */
-const CACHE = "domains-web-v34";
+const CACHE = "domains-web-v35";
 const SHELL = [
   './',
   './index.html',

@@ -31,6 +31,14 @@
   function setRow(hash, icon, label) {
     return '<div class="set-item" data-nav="' + hash + '"><span class="si"><span class="si-ic">' + Icon(icon) + '</span>' + label + '</span><span class="chev">' + Icon('chevron') + '</span></div>';
   }
+  /* ---------- المظهر (ليلي/نهاري) ---------- */
+  function getTheme() { try { return localStorage.getItem('dw_theme') || 'dark'; } catch (e) { return 'dark'; } }
+  function applyTheme(t) {
+    document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    try { localStorage.setItem('dw_theme', t); } catch (e) {}
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', t === 'light' ? '#ffffff' : '#0f1420');
+  }
 
   /* نافذة منبثقة */
   function closeModal() { const m = document.querySelector('.modal-wrap'); if (m) m.remove(); }
@@ -497,7 +505,9 @@
       '<div class="page">' +
       '<div class="appbar center"><h1>مشاركاتي</h1></div>' +
       '<div class="pagepad">' +
-      '  <div class="set-item" id="goEnroll" style="margin-bottom:14px"><span class="si"><span class="si-ic">' + Icon('list') + '</span>أنشطتي وتسجيلاتي (الفعاليات والتدريبات)</span><span class="chev">' + Icon('chevron') + '</span></div>' +
+      '  <div class="set-item" id="goEnroll"><span class="si"><span class="si-ic">' + Icon('list') + '</span>أنشطتي وتسجيلاتي (الفعاليات والتدريبات)</span><span class="chev">' + Icon('chevron') + '</span></div>' +
+      '  <div class="set-item" id="goScan"><span class="si"><span class="si-ic">' + Icon('scan') + '</span>مسح حضور نشاط</span><span class="chev">' + Icon('chevron') + '</span></div>' +
+      '  <div class="set-item" id="goEval" style="margin-bottom:14px"><span class="si"><span class="si-ic">' + Icon('star') + '</span>تقييم المدرّبين</span><span class="chev">' + Icon('chevron') + '</span></div>' +
       '  <div class="tabs"><button class="on" data-t="study">حجز الدراسة</button><button data-t="sessions">جلساتي</button><button data-t="trainings">تدريباتي</button></div>' +
       '  <div id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div>' +
       '</div></div>'
@@ -505,6 +515,8 @@
     render(node);
     app.appendChild(bottomNav('bookings'));
     node.querySelector('#goEnroll').addEventListener('click', () => go('#/enrollments'));
+    node.querySelector('#goScan').addEventListener('click', () => go('#/attendance'));
+    node.querySelector('#goEval').addEventListener('click', () => go('#/trainer-eval'));
     const body = node.querySelector('#body');
     const tabs = node.querySelectorAll('.tabs button');
     tabs.forEach(b => b.addEventListener('click', () => { tabs.forEach(x => x.classList.toggle('on', x === b)); loadTab(b.dataset.t); }));
@@ -815,6 +827,211 @@
           ? ('<span class="spots">الحضور: <b>' + en.attendance_percentage + '%</b></span>') : '<span></span>';
         body.appendChild(activityCard(a, { footLeft: footLeft, footRight: footRight }));
       });
+    });
+  }
+
+  /* ---------- الميزة 4: مسح حضور النشاط ---------- */
+  function screenAttendance() {
+    const node = el('<div class="page"><div class="appbar"><button class="backx" id="back">' + Icon('back') + '</button><h1 style="font-size:19px">مسح حضور النشاط</h1></div><div class="pagepad center" id="body"></div></div>');
+    node.querySelector('#back').addEventListener('click', () => history.back());
+    render(node); app.appendChild(bottomNav('bookings'));
+    const body = node.querySelector('#body');
+    let stream = null, scanning = false, detector = null;
+    function stop() { scanning = false; if (stream) { try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} stream = null; } }
+    window.addEventListener('hashchange', stop, { once: true });
+    async function submit(code) {
+      stop();
+      body.innerHTML = '<div class="loading-full" style="padding:30px 0"><div class="spin"></div></div>';
+      const r = await Api.attendanceScan(code);
+      body.innerHTML = '';
+      if (r.ok) {
+        body.appendChild(el('<div class="empty"><div class="ico" style="color:var(--ok)">' + Icon('check') + '</div><b style="font-size:17px">تم تسجيل حضورك بنجاح</b>' + (r.message ? '<div class="muted" style="margin-top:6px">' + esc(r.message) + '</div>' : '') + '</div>'));
+        const done = el('<button class="btn block">تم</button>'); done.addEventListener('click', () => go('#/enrollments')); body.appendChild(done);
+      } else {
+        body.appendChild(el('<div class="empty"><div class="ico" style="color:var(--danger)">' + Icon('alert') + '</div>' + (esc(r.message) || 'تعذّر تسجيل الحضور') + '</div>'));
+        const again = el('<button class="btn block">' + Icon('scan') + ' إعادة المسح</button>'); again.addEventListener('click', startCam); body.appendChild(again);
+        addManual();
+      }
+    }
+    function addManual() { const m = el('<button class="btn ghost block">إدخال الرمز يدويًّا</button>'); m.addEventListener('click', manual); body.appendChild(m); }
+    function manual() {
+      stop(); body.innerHTML = '';
+      body.appendChild(el('<p class="sub center">أدخل رمز الحضور الظاهر في مكان النشاط.</p>'));
+      body.appendChild(el('<div class="field"><input class="input" id="mcode" placeholder="رمز الحضور" dir="ltr" style="text-align:center;letter-spacing:2px"></div>'));
+      const s = el('<button class="btn block">تأكيد الحضور</button>'); s.addEventListener('click', () => { const v = body.querySelector('#mcode').value.trim(); if (v) submit(v); }); body.appendChild(s);
+      const b = el('<button class="btn ghost block">' + Icon('camera') + ' عودة للكاميرا</button>'); b.addEventListener('click', startCam); body.appendChild(b);
+    }
+    function noCam() {
+      body.innerHTML = '';
+      body.appendChild(el('<div class="empty"><div class="ico">' + Icon('camera') + '</div>تعذّر الوصول إلى الكاميرا.<br>امنح إذن الكاميرا أو أدخل الرمز يدويًّا.</div>'));
+      const m = el('<button class="btn block">إدخال الرمز يدويًّا</button>'); m.addEventListener('click', manual); body.appendChild(m);
+    }
+    async function scanLoop(vid) {
+      if (!scanning) return;
+      try { const codes = await detector.detect(vid); if (codes && codes.length && codes[0].rawValue) { submit(codes[0].rawValue); return; } } catch (e) {}
+      setTimeout(() => scanLoop(vid), 400);
+    }
+    async function startCam() {
+      body.innerHTML = '';
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return noCam();
+      body.appendChild(el('<p class="sub center">وجّه الكاميرا نحو رمز QR الخاص بالنشاط لتسجيل حضورك.</p>'));
+      body.appendChild(el('<div class="scanbox"><video id="vid" playsinline muted autoplay></video><div class="scan-frame"></div></div>'));
+      addManual();
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const vid = body.querySelector('#vid'); vid.srcObject = stream; await vid.play();
+        if ('BarcodeDetector' in window) { detector = new BarcodeDetector({ formats: ['qr_code'] }); scanning = true; scanLoop(vid); }
+        else body.appendChild(el('<div class="note center" style="margin-top:10px">' + Icon('info') + ' متصفّحك لا يدعم المسح التلقائي — استخدم الإدخال اليدوي.</div>'));
+      } catch (e) { noCam(); }
+    }
+    startCam();
+  }
+
+  /* ---------- الميزة 6: الشكاوى ---------- */
+  function screenComplaints() {
+    const node = el('<div class="page"><div class="appbar"><button class="backx" id="back">' + Icon('back') + '</button><h1 style="font-size:19px">الشكاوى والاقتراحات</h1></div><div class="pagepad"><button class="btn block" id="newc" style="margin-bottom:16px">' + Icon('plus') + ' شكوى / اقتراح جديد</button><div id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div></div>');
+    node.querySelector('#back').addEventListener('click', () => history.back());
+    render(node); app.appendChild(bottomNav('settings'));
+    const body = node.querySelector('#body');
+    node.querySelector('#newc').addEventListener('click', () => newComplaintModal(load));
+    function load() {
+      body.innerHTML = '<div class="loading-full" style="padding:30px 0"><div class="spin"></div></div>';
+      Api.complaints().then(r => {
+        body.innerHTML = '';
+        const list = optArr(r);
+        if (!r.ok && !list.length) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('megaphone') + '</div>' + (r.message || 'تعذّر تحميل الشكاوى') + '</div>')); return; }
+        if (!list.length) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('megaphone') + '</div>لا توجد شكاوى أو اقتراحات سابقة.<br>شاركنا رأيك عبر الزر بالأعلى.</div>')); return; }
+        body.appendChild(el('<div class="sec-head">شكاواي السابقة</div>'));
+        list.forEach(c => {
+          const st = c.status_label || c.status || '';
+          const col = /حل|مغلق|closed|resolved|مقبول/i.test(st) ? 'var(--ok)' : (/قيد|pending|review/i.test(st) ? 'var(--amber)' : 'var(--accent-2)');
+          body.appendChild(el('<div class="bk"><div class="when">' + esc(c.subject || c.title || c.type_label || 'شكوى') + '</div>' +
+            (c.message || c.body ? '<div class="meta" style="white-space:pre-wrap">' + esc((c.message || c.body || '').slice(0, 160)) + '</div>' : '') +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">' + (st ? statusBadge(col, st) : '<span></span>') + '<span class="muted" style="font-size:12px">' + esc(c.created_at || c.date || '') + '</span></div></div>'));
+        });
+      });
+    }
+    load();
+  }
+  function newComplaintModal(reload) {
+    const w = modal('شكوى / اقتراح جديد',
+      '<div class="field"><label>الموضوع</label><input class="input" id="csub" placeholder="عنوان مختصر" /></div>' +
+      '<div class="field"><label>التفاصيل</label><textarea class="input" id="cmsg" rows="5" placeholder="اكتب شكواك أو اقتراحك بالتفصيل…" style="resize:vertical"></textarea></div>' +
+      '<div class="err" id="cerr" style="color:var(--danger);font-size:13px;display:none"></div>');
+    const foot = w.querySelector('.modal-f'); foot.style.display = 'flex'; foot.style.gap = '10px';
+    foot.innerHTML = '<button class="btn secondary" id="cx" style="flex:1">إلغاء</button><button class="btn" id="cok" style="flex:1">إرسال</button>';
+    const err = w.querySelector('#cerr');
+    w.querySelector('#cx').addEventListener('click', closeModal);
+    w.querySelector('#cok').addEventListener('click', async () => {
+      const subject = w.querySelector('#csub').value.trim(), message = w.querySelector('#cmsg').value.trim();
+      err.style.display = 'none';
+      if (!message) { err.textContent = 'اكتب تفاصيل الشكوى.'; err.style.display = 'block'; return; }
+      const ok = w.querySelector('#cok'); btnLoading(ok, true);
+      const r = await Api.newComplaint({ subject: subject, title: subject, message: message, body: message, content: message });
+      btnLoading(ok, false);
+      if (r.ok) { closeModal(); toast('تم إرسال شكواك، شكرًا لك', 'ok'); if (reload) reload(); return; }
+      err.textContent = r.message || (r.errors && Object.values(r.errors)[0][0]) || 'تعذّر الإرسال.'; err.style.display = 'block';
+    });
+  }
+
+  /* ---------- الميزة 6: تقييم المدرّب ---------- */
+  function screenTrainerEval() {
+    const node = el('<div class="page"><div class="appbar"><button class="backx" id="back">' + Icon('back') + '</button><h1 style="font-size:19px">تقييم المدرّبين</h1></div><div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>');
+    node.querySelector('#back').addEventListener('click', () => history.back());
+    render(node); app.appendChild(bottomNav('bookings'));
+    const body = node.querySelector('#body');
+    Api.trainerEvaluations().then(r => {
+      body.innerHTML = '';
+      const list = optArr(r);
+      if (!r.ok && !list.length) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('star') + '</div>' + (r.message || 'تعذّر تحميل التقييمات') + '</div>')); return; }
+      if (!list.length) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('star') + '</div>لا توجد تقييمات مطلوبة حاليًا.<br>تظهر هنا بعد حضورك تدريبًا.</div>')); return; }
+      body.appendChild(el('<div class="sec-head">بانتظار تقييمك</div>'));
+      list.forEach(ev => {
+        const title = ev.activity_title || ev.training_title || (ev.activity && ev.activity.title) || ev.title || 'تدريب';
+        const trainer = ev.trainer_name || ev.trainer || ev.facilitator || '';
+        const done = ev.is_evaluated || ev.evaluated || ev.status === 'done';
+        const card = el('<div class="bk"><div class="when">' + esc(title) + '</div>' + (trainer ? '<div class="meta">' + Icon('user') + ' ' + esc(trainer) + '</div>' : '') + '</div>');
+        if (!done && ev.id != null) { const b = el('<button class="btn secondary" style="min-height:40px;margin-top:8px">' + Icon('star') + ' قيّم الآن</button>'); b.addEventListener('click', () => trainerEvalForm(ev)); card.appendChild(b); }
+        else card.appendChild(el('<div style="margin-top:8px">' + statusBadge('var(--ok)', 'تم التقييم') + '</div>'));
+        body.appendChild(card);
+      });
+    });
+  }
+  function trainerEvalForm(ev) {
+    const title = ev.activity_title || ev.training_title || ev.title || 'تدريب';
+    const w = modal('تقييم: ' + title, '<div id="evbody" class="muted">جارِ التحميل…</div>');
+    const foot = w.querySelector('.modal-f'); foot.style.display = 'flex'; foot.style.gap = '10px';
+    foot.innerHTML = '<button class="btn secondary" id="evx" style="flex:1">إلغاء</button><button class="btn" id="evok" style="flex:1">إرسال التقييم</button>';
+    w.querySelector('#evx').addEventListener('click', closeModal);
+    const bodyEl = w.querySelector('#evbody');
+    const answers = {};
+    function stars(key, label) {
+      const row = el('<div style="margin-bottom:14px"><div style="font-weight:600;margin-bottom:6px;font-size:14px">' + esc(label) + '</div><div class="stars" data-k="' + key + '"></div></div>');
+      const sc = row.querySelector('.stars');
+      for (let n = 1; n <= 5; n++) { const s = el('<button class="starbtn" data-n="' + n + '">' + Icon('star') + '</button>'); s.addEventListener('click', () => { answers[key] = n; sc.querySelectorAll('.starbtn').forEach(x => x.classList.toggle('on', +x.dataset.n <= n)); }); sc.appendChild(s); }
+      return row;
+    }
+    Api.trainerEvalDetails(ev.id).then(r => {
+      bodyEl.innerHTML = '';
+      const d = (r.ok && r.data) || {};
+      const qs = d.questions || d.criteria || [];
+      if (Array.isArray(qs) && qs.length) qs.forEach((q, i) => bodyEl.appendChild(stars('q' + (q.id != null ? q.id : i), q.text || q.label || q.title || ('السؤال ' + (i + 1)))));
+      else bodyEl.appendChild(stars('overall', 'تقييمك العام للمدرّب'));
+      const cmt = el('<div class="field"><label>ملاحظات (اختياري)</label><textarea class="input" id="evcmt" rows="3" style="resize:vertical"></textarea></div>'); bodyEl.appendChild(cmt);
+      w.querySelector('#evok').addEventListener('click', async () => {
+        const keys = Object.keys(answers);
+        if (!keys.length) { toast('اختر تقييمًا بالنجوم', 'err'); return; }
+        const ok = w.querySelector('#evok'); btnLoading(ok, true);
+        const payload = { ratings: answers, comment: bodyEl.querySelector('#evcmt').value.trim() };
+        if (answers.overall != null) payload.rating = answers.overall;
+        const rr = await Api.submitTrainerEval(ev.id, payload);
+        btnLoading(ok, false);
+        if (rr.ok) { closeModal(); toast('شكرًا! تم إرسال تقييمك', 'ok'); screenTrainerEval(); return; }
+        toast(rr.message || 'تعذّر إرسال التقييم', 'err');
+      });
+    });
+  }
+
+  /* ---------- الميزة 6: الأخبار ---------- */
+  function screenNews() {
+    const node = el('<div class="page"><div class="appbar"><button class="backx" id="back">' + Icon('back') + '</button><h1 style="font-size:19px">الأخبار</h1></div><div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>');
+    node.querySelector('#back').addEventListener('click', () => go('#/'));
+    render(node); app.appendChild(bottomNav('home'));
+    const body = node.querySelector('#body');
+    Api.news().then(r => {
+      body.innerHTML = '';
+      const list = optArr(r);
+      if (!r.ok && !list.length) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('newspaper') + '</div>' + (r.message || 'تعذّر تحميل الأخبار') + '</div>')); return; }
+      if (!list.length) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('newspaper') + '</div>لا توجد أخبار حاليًا.</div>')); return; }
+      list.forEach(n => {
+        const img = n.image || n.image_url || n.first_image_url || (n.images && n.images[0]) || '';
+        const card = el('<div class="act-card">' +
+          (img ? '<div class="act-banner" style="height:140px"><img src="' + esc(img) + '" alt="" /></div>' : '') +
+          '<div class="act-body"><div class="act-title">' + esc(n.title || 'خبر') + '</div>' +
+          (n.published_at || n.date || n.created_at ? '<div class="act-meta"><span class="mi">' + Icon('calendar') + '</span>' + esc(n.published_at || n.date || n.created_at) + '</div>' : '') +
+          (n.excerpt || n.summary ? '<div class="meta" style="margin-top:8px;color:var(--muted)">' + esc((n.excerpt || n.summary || '').slice(0, 120)) + '</div>' : '') +
+          '</div></div>');
+        if (n.id != null) card.addEventListener('click', () => go('#/news/' + n.id));
+        body.appendChild(card);
+      });
+    });
+  }
+  function screenNewsDetails(id) {
+    const node = el('<div class="page"><div class="appbar"><button class="backx" id="back">' + Icon('back') + '</button><h1 style="font-size:19px">الخبر</h1></div><div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>');
+    node.querySelector('#back').addEventListener('click', () => history.back());
+    render(node);
+    const body = node.querySelector('#body');
+    Api.newsDetails(id).then(r => {
+      body.innerHTML = '';
+      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + (r.message || 'تعذّر تحميل الخبر') + '</div>')); return; }
+      const n = r.data.news || r.data;
+      const img = n.image || n.image_url || n.first_image_url || (n.images && n.images[0]) || '';
+      if (img) { const b = el('<div class="act-banner detail-hero"><img src="' + esc(img) + '" alt="" /></div>'); body.appendChild(b); }
+      body.appendChild(el('<h2 style="font-size:21px;font-weight:800;line-height:1.4;margin:14px 0 6px">' + esc(n.title || 'خبر') + '</h2>'));
+      if (n.published_at || n.date || n.created_at) body.appendChild(el('<div class="muted" style="font-size:13px;margin-bottom:12px">' + Icon('calendar') + ' ' + esc(n.published_at || n.date || n.created_at) + '</div>'));
+      const content = n.content || n.body || n.description || n.text || '';
+      if (looksHtml(content)) { const box = el('<div class="richtext"></div>'); box.innerHTML = content; body.appendChild(box); }
+      else { const box = el('<div class="note" style="white-space:pre-wrap;line-height:1.9"></div>'); box.textContent = content; body.appendChild(box); }
     });
   }
 
@@ -1494,7 +1711,10 @@
       '<div class="pagepad">' +
       setRow('#/profile', 'user', 'ملفي الشخصي') +
       setRow('#/notifications', 'bell', 'الإشعارات') +
+      '  <div class="set-item" id="themeRow"><span class="si"><span class="si-ic" id="themeIc"></span><span id="themeLbl">المظهر النهاري</span></span><span class="theme-sw" id="themeSw"><span class="knob"></span></span></div>' +
       setRow('#/tokens', 'clock', 'سجل منطقة الدراسة') +
+      setRow('#/news', 'newspaper', 'الأخبار') +
+      setRow('#/complaints', 'megaphone', 'الشكاوى والاقتراحات') +
       setRow('#/edit-profile', 'edit', 'تعديل معلومات الحساب') +
       setRow('#/type-change', 'swap', 'تغيير نوع الحساب') +
       setRow('#/about', 'info', 'عن التطبيق والمركز') +
@@ -1507,6 +1727,11 @@
       '</div></div>'
     );
     node.querySelectorAll('[data-nav]').forEach(x => x.addEventListener('click', () => go(x.dataset.nav)));
+    // مفتاح المظهر الليلي/النهاري
+    const themeRow = node.querySelector('#themeRow'), themeSw = node.querySelector('#themeSw'), themeIc = node.querySelector('#themeIc'), themeLbl = node.querySelector('#themeLbl');
+    function paintTheme() { const light = getTheme() === 'light'; themeIc.innerHTML = Icon(light ? 'sun' : 'moon'); themeLbl.textContent = light ? 'المظهر النهاري' : 'المظهر الليلي'; themeSw.classList.toggle('on', light); }
+    paintTheme();
+    themeRow.addEventListener('click', () => { applyTheme(getTheme() === 'light' ? 'dark' : 'light'); paintTheme(); });
     node.querySelector('#logout').addEventListener('click', async () => { try { await Api.logout(); } catch (e) {} Api.clearTokens(); try { sessionStorage.removeItem('dw_id'); } catch (e) {} go('#/login'); });
     const del = node.querySelector('#del');
     let armed = false;
@@ -1587,6 +1812,8 @@
     // مسارات ذات معرّف
     const mAct = h.match(/^#\/activity\/(.+)$/);
     if (mAct) { authed ? screenActivityDetails(decodeURIComponent(mAct[1])) : screenLogin(); return; }
+    const mNews = h.match(/^#\/news\/(.+)$/);
+    if (mNews) { authed ? screenNewsDetails(decodeURIComponent(mNews[1])) : screenLogin(); return; }
     switch (h) {
       case '#/login': screenLogin(); break;
       case '#/otp': screenOtp(); break;
@@ -1595,6 +1822,10 @@
       case '#/events': screenEvents(); break;
       case '#/activities': screenEvents(); break;
       case '#/enrollments': authed ? screenEnrollments() : screenLogin(); break;
+      case '#/attendance': authed ? screenAttendance() : screenLogin(); break;
+      case '#/complaints': authed ? screenComplaints() : screenLogin(); break;
+      case '#/trainer-eval': authed ? screenTrainerEval() : screenLogin(); break;
+      case '#/news': authed ? screenNews() : screenLogin(); break;
       case '#/bookings': screenBookings(); break;
       case '#/tokens': authed ? screenTokens() : screenLogin(); break;
       case '#/qr': screenQr(); break;

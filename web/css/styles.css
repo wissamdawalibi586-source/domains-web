@@ -16,7 +16,23 @@
   --radius: 16px;
   --tap: 52px;
   --maxw: 460px;
+  --shadow: 0 10px 30px rgba(0,0,0,.35);
   color-scheme: dark;
+}
+/* الثيمة النهارية (الفاتحة) */
+:root[data-theme="light"] {
+  --bg: #eef1f8;
+  --surface: #ffffff;
+  --surface-2: #eef1f8;
+  --line: #dde2ef;
+  --text: #1a1f3a;
+  --muted: #6b7290;
+  --danger: #e24a4a;
+  --ok: #1aa06a;
+  --teal: #0f9a92;
+  --amber: #c57d0a;
+  --shadow: 0 8px 24px rgba(50,60,110,.12);
+  color-scheme: light;
 }
 
 /* أيقونات SVG */
@@ -166,7 +182,15 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .row > * { flex: 1; }
 
 /* سبينر */
-.spin { width: 20px; height: 20px; border: 2.5px solid rgba(255,255,255,.3); border-top-color: #ffffff; border-radius: 50%; animation: rot .7s linear infinite; }
+.spin { width: 20px; height: 20px; border: 2.5px solid rgba(130,135,160,.3); border-top-color: var(--accent); border-radius: 50%; animation: rot .7s linear infinite; }
+.btn .spin { border-color: rgba(255,255,255,.4); border-top-color: #fff; }
+/* تعديلات الثيمة النهارية */
+:root[data-theme="light"] body {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='104' viewBox='0 0 60 104'%3E%3Cg fill='none' stroke='%236c5ce7' stroke-opacity='0.05' stroke-width='1.2'%3E%3Cpath d='M30 0 L60 17 L60 52 L30 69 L0 52 L0 17 Z'/%3E%3Cpath d='M30 35 L60 52 L60 87 L30 104 L0 87 L0 52 Z'/%3E%3C/g%3E%3C/svg%3E");
+}
+:root[data-theme="light"] .qrcard { border: 1.5px solid var(--line); }
+:root[data-theme="light"] .input::placeholder { color: #9aa0b8; }
+:root[data-theme="light"] .act-banner .type-pill { background: rgba(0,0,0,.45); }
 .btn.secondary .spin, .btn.ghost .spin { border-color: rgba(255,255,255,.2); border-top-color: var(--accent); }
 @keyframes rot { to { transform: rotate(360deg); } }
 
@@ -268,6 +292,29 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .sz-slot-time { font-size: 15px; font-weight: 800; }
 .sz-slot-meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
 .sz-slot-cost { font-size: 12.5px; font-weight: 700; color: var(--accent-2); flex: 0 0 auto; }
+
+/* مسح الحضور (كاميرا) */
+.scanbox { position: relative; width: 100%; max-width: 320px; margin: 14px auto; aspect-ratio: 1; border-radius: 20px; overflow: hidden; background: #000; }
+.scanbox video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scan-frame { position: absolute; inset: 14%; border-radius: 16px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35); }
+.scan-frame::before, .scan-frame::after, .scan-frame > i { content: ""; }
+.scan-frame { border: 2px solid rgba(255,255,255,.3); }
+.scan-frame::before { content: ""; position: absolute; top: -2px; left: -2px; width: 28px; height: 28px; border-top: 4px solid var(--accent-2); border-left: 4px solid var(--accent-2); border-top-left-radius: 16px; }
+.scan-frame::after { content: ""; position: absolute; bottom: -2px; right: -2px; width: 28px; height: 28px; border-bottom: 4px solid var(--accent-2); border-right: 4px solid var(--accent-2); border-bottom-right-radius: 16px; }
+/* نجوم التقييم */
+.stars { display: flex; gap: 6px; }
+.starbtn { background: none; border: none; cursor: pointer; padding: 2px; color: var(--surface-2); line-height: 0; }
+.starbtn .svgic { width: 30px; height: 30px; }
+.starbtn.on { color: var(--amber); }
+.starbtn.on .svgic path { fill: var(--amber); stroke: var(--amber); }
+textarea.input { min-height: 92px; font-family: inherit; line-height: 1.7; }
+
+/* مفتاح المظهر الليلي/النهاري */
+.theme-sw { width: 46px; height: 27px; border-radius: 20px; background: var(--surface-2); border: 1.5px solid var(--line); position: relative; flex: 0 0 auto; transition: background .25s; cursor: pointer; }
+.theme-sw .knob { position: absolute; top: 2px; inset-inline-start: 2px; width: 21px; height: 21px; border-radius: 50%; background: var(--muted); transition: all .25s; }
+.theme-sw.on { background: var(--accent); border-color: var(--accent); }
+.theme-sw.on .knob { inset-inline-start: 21px; background: #fff; }
+#themeRow { cursor: pointer; }
 
 /* شاشات الترحيب (onboarding) */
 .welcome { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; padding: 0 22px; }

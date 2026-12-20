@@ -55,6 +55,11 @@
     sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
     'arrow-left-right': '<path d="M8 4 4 8l4 4M4 8h16M16 20l4-4-4-4M20 16H4"/>',
     camera: '<path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L19 6h0a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.4"/>',
+    sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.5M12 19v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M2.5 12H5M19 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/>',
+    scan: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M4 12h16"/>',
+    star_fill: '<path d="M12 3.2l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.4l5.9-.9z" fill="currentColor" stroke="none"/>',
+    megaphone: '<path d="M4 10v4a1 1 0 0 0 1 1h2l8 4V5L7 9H5a1 1 0 0 0-1 1z"/><path d="M15 9a3.5 3.5 0 0 1 0 6M8 15v3a1.5 1.5 0 0 0 3 0v-2"/>',
+    newspaper: '<path d="M3 6a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v13a2 2 0 0 0 2-2V9h-2M4 19a1 1 0 0 0 1 1h12a2 2 0 0 0 2-2"/><path d="M7 8h7M7 12h7M7 16h4"/>',
     building2: '<path d="M3 21h18M6 21V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v16M14 9h3a2 2 0 0 1 2 2v10M9 7h.01M9 11h.01M9 15h.01"/>'
   };
   function Icon(name, cls) {
