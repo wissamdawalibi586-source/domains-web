@@ -27,6 +27,10 @@
   }
   function render(node) { app.innerHTML = ''; app.appendChild(node); }
   function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
+  // بند إعدادات/قائمة موحّد: أيقونة + نص + سهم
+  function setRow(hash, icon, label) {
+    return '<div class="set-item" data-nav="' + hash + '"><span class="si"><span class="si-ic">' + Icon(icon) + '</span>' + label + '</span><span class="chev">' + Icon('chevron') + '</span></div>';
+  }
 
   /* نافذة منبثقة */
   function closeModal() { const m = document.querySelector('.modal-wrap'); if (m) m.remove(); }
@@ -88,7 +92,7 @@
       const save = w.querySelector('#eSave'); btnLoading(save, true);
       const r = await Api.szEditBooking(b.id, date + ' ' + s + ':00', date + ' ' + e + ':00');
       btnLoading(save, false);
-      if (r.ok) { closeModal(); toast('تم تعديل الحجز ✅', 'ok'); if (reload) reload(); return; }
+      if (r.ok) { closeModal(); toast('تم تعديل الحجز', 'ok'); if (reload) reload(); return; }
       errEl.textContent = r.message || (r.errors && Object.values(r.errors)[0][0]) || 'تعذّر تعديل الحجز.';
       errEl.style.display = 'block';
     });
@@ -101,10 +105,10 @@
     const node = el(
       '<div class="screen" style="display:flex;flex-direction:column">' +
       '<div style="flex:1;display:flex;flex-direction:column;justify-content:center;max-width:100%">' +
-      '  <div class="center" style="margin-bottom:26px"><div style="font-size:40px">👋</div><h1 style="font-size:30px;margin:10px 0 6px">مرحباً بك!</h1><p class="muted" style="margin:0">أدخل رقم موبايلك لتسجيل الدخول</p></div>' +
+      '  <div class="center" style="margin-bottom:26px"><div class="wave-badge">' + Icon('wave', 'xl') + '</div><h1 style="font-size:30px;margin:10px 0 6px">مرحباً بك!</h1><p class="muted" style="margin:0">أدخل رقم موبايلك لتسجيل الدخول</p></div>' +
       '  <div class="seg"><button data-ch="phone" class="on">رقم الموبايل</button><button data-ch="email">البريد الإلكتروني</button></div>' +
       '  <div class="field" data-field="phone_number"><label id="idlabel">رقم الموبايل</label>' +
-      '    <div class="inwrap"><span class="ic" id="idicon">📞</span><input class="input" id="idin" type="tel" inputmode="tel" placeholder="مثال: 091234567" dir="ltr" autocomplete="tel" /></div>' +
+      '    <div class="inwrap"><span class="ic" id="idicon">' + Icon('phone') + '</span><input class="input" id="idin" type="tel" inputmode="tel" placeholder="مثال: 091234567" dir="ltr" autocomplete="tel" /></div>' +
       '    <div class="err"></div></div>' +
       '  <p class="muted center" style="font-size:13px;margin:-6px 0 16px" id="hint">سيتم إرسال رمز التحقق عبر SMS</p>' +
       '  <button class="btn block" id="send">إرسال رمز التحقق</button>' +
@@ -119,8 +123,8 @@
     node.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
       channel = b.dataset.ch;
       node.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b));
-      if (channel === 'email') { idlabel.textContent = 'البريد الإلكتروني'; idicon.textContent = '✉️'; idin.type = 'email'; idin.inputMode = 'email'; idin.placeholder = 'example@mail.com'; idin.dir = 'ltr'; hint.textContent = 'سيتم إرسال رمز التحقق إلى بريدك'; field.dataset.field = 'email'; }
-      else { idlabel.textContent = 'رقم الموبايل'; idicon.textContent = '📞'; idin.type = 'tel'; idin.inputMode = 'tel'; idin.placeholder = 'مثال: 091234567'; hint.textContent = 'سيتم إرسال رمز التحقق عبر SMS'; field.dataset.field = 'phone_number'; }
+      if (channel === 'email') { idlabel.textContent = 'البريد الإلكتروني'; idicon.innerHTML = Icon('mail'); idin.type = 'email'; idin.inputMode = 'email'; idin.placeholder = 'example@mail.com'; idin.dir = 'ltr'; hint.textContent = 'سيتم إرسال رمز التحقق إلى بريدك'; field.dataset.field = 'email'; }
+      else { idlabel.textContent = 'رقم الموبايل'; idicon.innerHTML = Icon('phone'); idin.type = 'tel'; idin.inputMode = 'tel'; idin.placeholder = 'مثال: 091234567'; hint.textContent = 'سيتم إرسال رمز التحقق عبر SMS'; field.dataset.field = 'phone_number'; }
       idin.value = '';
     }));
     try { idin.value = sessionStorage.getItem('dw_id') || ''; } catch (e) {}
@@ -188,7 +192,9 @@
         let prof = d.user || null;
         if (!prof || !prof.first_name) { const me = await Api.me(); if (me.ok && me.data) prof = me.data; }
         if (prof) Api.saveProfile(prof);
-        if (!prof || !prof.first_name) go('#/complete-profile');
+        let onboarded = false; try { onboarded = !!localStorage.getItem('dw_onboarded'); } catch (e) {}
+        if (!prof || !prof.first_name) go(onboarded ? '#/complete-profile' : '#/welcome');
+        else if (!onboarded) go('#/welcome');
         else go('#/');
       } else if (r.errors) { showErrors(r.errors); }
       else { toast(r.message || 'الرمز غير صحيح', 'err'); }
@@ -212,20 +218,20 @@
   /* ---------- شريط التنقّل السفلي ---------- */
   function bottomNav(active) {
     const items = [
-      ['home', '#/', '🏠', 'الرئيسية'],
-      ['bookings', '#/bookings', '🗓️', 'مشاركاتي'],
-      ['qr', '#/qr', '▣', ''],
-      ['settings', '#/settings', '⚙️', 'الإعدادات'],
-      ['profile', '#/profile', '👤', 'حسابي'],
+      ['home', '#/', 'home', 'الرئيسية'],
+      ['bookings', '#/bookings', 'list', 'مشاركاتي'],
+      ['qr', '#/qr', 'qr', ''],
+      ['settings', '#/settings', 'settings', 'الإعدادات'],
+      ['profile', '#/profile', 'user', 'حسابي'],
     ];
     const nav = el('<div class="bottomnav"></div>');
     items.forEach(([key, hash, ic, label]) => {
       if (key === 'qr') {
-        const b = el('<button class="navitem qr"><span class="qrbtn">▣</span></button>');
+        const b = el('<button class="navitem qr"><span class="qrbtn">' + Icon('qr') + '</span></button>');
         b.addEventListener('click', () => go('#/qr'));
         nav.appendChild(b);
       } else {
-        const b = el('<button class="navitem' + (active === key ? ' active' : '') + '"><span class="ic">' + ic + '</span><span>' + label + '</span></button>');
+        const b = el('<button class="navitem' + (active === key ? ' active' : '') + '"><span class="ic">' + Icon(ic) + '</span><span>' + label + '</span></button>');
         b.addEventListener('click', () => go(hash));
         nav.appendChild(b);
       }
@@ -240,20 +246,20 @@
     const uni = [p.university, p.faculty].filter(Boolean).join(' - ');
     const node = el(
       '<div class="page">' +
-      '<div class="appbar"><div class="bell" id="bell">🔔<span class="badge">99+</span></div>' +
-      '  <h1>مرحباً بك! ' + (fname || '') + ' 👋</h1>' + (uni ? '<div class="sub">' + uni + '</div>' : '') + '</div>' +
+      '<div class="appbar"><div class="bell" id="bell">' + Icon('bell', 'lg') + '<span class="badge">99+</span></div>' +
+      '  <h1>مرحباً بك! ' + (fname || '') + '</h1>' + (uni ? '<div class="sub">' + uni + '</div>' : '') + '</div>' +
       '<div class="pagepad">' +
-      '  <div class="hall"><h3>📖 حالة القاعة</h3><span class="badge" id="hallbadge" style="background:var(--surface-2);color:var(--muted)">…</span></div>' +
+      '  <div class="hall"><h3>' + Icon('book') + ' حالة القاعة</h3><span class="badge" id="hallbadge" style="background:var(--surface-2);color:var(--muted)">…</span></div>' +
       '  <div class="bigcard">' +
-      '    <div class="toprow"><div class="bal" id="bal">—<small>الرصيد المتبقّي</small></div><button class="link" data-nav="#/tokens">سجل التوكِنز ›</button></div>' +
-      '    <button class="btn block" style="margin-top:14px" data-nav="#/study-zone">📅 احجز مكانك الآن</button>' +
+      '    <div class="toprow"><div class="bal" id="bal">—<small>الرصيد المتبقّي</small></div><button class="link" data-nav="#/tokens">سجل التوكِنز ' + Icon('chevron') + '</button></div>' +
+      '    <button class="btn block" style="margin-top:14px" data-nav="#/study-zone">' + Icon('calendar') + ' احجز مكانك الآن</button>' +
       '  </div>' +
       '  <div class="qa-title">الوصول السريع</div>' +
       '  <div class="qa">' +
-      '    <div class="card" data-nav="#/events"><div class="ico">🎓</div><h3>الورشات التدريبية</h3></div>' +
-      '    <div class="card" data-nav="#/events"><div class="ico">📅</div><h3>الفعاليات</h3></div>' +
-      '    <div class="card" data-nav="#/events"><div class="ico">💼</div><h3>المشاريع</h3></div>' +
-      '    <div class="card" data-nav="#/events"><div class="ico">❤️</div><h3>الأنشطة التطوعية</h3></div>' +
+      '    <div class="card" data-nav="#/events"><div class="ico">' + Icon('graduation') + '</div><h3>الورشات التدريبية</h3></div>' +
+      '    <div class="card" data-nav="#/events"><div class="ico">' + Icon('calendar-event') + '</div><h3>الفعاليات</h3></div>' +
+      '    <div class="card" data-nav="#/events"><div class="ico">' + Icon('briefcase') + '</div><h3>المشاريع</h3></div>' +
+      '    <div class="card" data-nav="#/events"><div class="ico">' + Icon('heart') + '</div><h3>الأنشطة التطوعية</h3></div>' +
       '  </div>' +
       '</div></div>'
     );
@@ -279,9 +285,9 @@
   function screenStub(title) {
     const node = el(
       '<div class="screen">' +
-      '<div class="topbar"><button class="back" id="back">→</button><h2>' + title + '</h2></div>' +
+      '<div class="topbar"><button class="back" id="back">' + Icon('back') + '</button><h2>' + title + '</h2></div>' +
       '<div style="padding:30px 0" class="center">' +
-      '<div class="ico" style="font-size:44px">🚧</div>' +
+      '<div class="ico">' + Icon('settings') + '</div>' +
       '<p class="muted mt">هذه الشاشة قيد الربط مع الخادم. سنفعّلها بعد الاختبار بحساب تجريبي.</p>' +
       '</div></div>'
     );
@@ -319,7 +325,7 @@
   function screenStudyZone() {
     const node = el(
       '<div class="page">' +
-      '<div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">حجز منطقة الدراسة</h1>' +
+      '<div class="appbar"><button class="backx" id="back">' + Icon('back') + '</button><h1 style="font-size:19px">حجز منطقة الدراسة</h1>' +
       '  <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px;background:rgba(255,255,255,.12);border-radius:14px;padding:12px 14px">' +
       '    <span style="font-size:13px;opacity:.9">رصيدك من التوكِنز</span><span style="font-size:20px;font-weight:800" id="bal">—</span></div>' +
       '</div>' +
@@ -356,11 +362,11 @@
         if (!r.ok) {
           bodyEl.innerHTML = '';
           if (r.status === 403 || /مراجعة|review|FORBIDDEN|تفعيل|غير مفعّل|not.*activ/i.test((r.message || '') + (r.errorCode || ''))) {
-            bodyEl.appendChild(el('<div class="empty"><div class="ico">⏳</div>حسابك قيد المراجعة.<br>سيُفعَّل من إدارة المركز قريبًا، وبعدها يمكنك الحجز.</div>')); return;
+            bodyEl.appendChild(el('<div class="empty"><div class="ico">' + Icon('hourglass') + '</div>حسابك قيد المراجعة.<br>سيُفعَّل من إدارة المركز قريبًا، وبعدها يمكنك الحجز.</div>')); return;
           }
-          if (needsTerms(r)) { bodyEl.appendChild(el('<div class="empty"><div class="ico">📄</div>يلزم الموافقة على الشروط أولاً.</div>')); termsFlow(() => { Api.szTokens().then(t => { if (t.ok && t.data && t.data.stats) balEl.textContent = t.data.stats.current_balance_tokens; }); loadTimeline(); }); return; }
+          if (needsTerms(r)) { bodyEl.appendChild(el('<div class="empty"><div class="ico">' + Icon('file') + '</div>يلزم الموافقة على الشروط أولاً.</div>')); termsFlow(() => { Api.szTokens().then(t => { if (t.ok && t.data && t.data.stats) balEl.textContent = t.data.stats.current_balance_tokens; }); loadTimeline(); }); return; }
           const msg = (r.errors && r.errors.date && r.errors.date[0]) || r.message || 'تعذّر تحميل الأوقات';
-          bodyEl.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + msg + '</div>')); return;
+          bodyEl.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + msg + '</div>')); return;
         }
         renderDay(r.data || {});
       });
@@ -386,7 +392,7 @@
 
     function renderDay(data) {
       bodyEl.innerHTML = '';
-      if (data.is_closed) { bodyEl.appendChild(el('<div class="empty"><div class="ico">🔒</div>المكان مغلق في هذا اليوم.</div>')); return; }
+      if (data.is_closed) { bodyEl.appendChild(el('<div class="empty"><div class="ico">' + Icon('lock') + '</div>المكان مغلق في هذا اليوم.</div>')); return; }
       const slot = data.slot_minutes || state.settings.slot_minutes || 30;
       const maxMin = (state.settings.max_booking_hours || 4) * 60;
       const tokVal = state.settings.token_value_minutes || 30;
@@ -401,15 +407,15 @@
         const hasAvail = (byStatus.available || 0) > 0 || slots.some(s => s.status === 'available' && !s.is_past);
         const total = summary.total_slots || slots.length;
         const allPast = total > 0 && (summary.past_slots || 0) >= total;
-        let ic = '🕒', msg = 'لا توجد فترات متاحة للحجز في هذا اليوم.';
+        let ic = 'clock', msg = 'لا توجد فترات متاحة للحجز في هذا اليوم.';
         if (!bookingAllowed && total) {
-          ic = '⛔'; msg = 'حجز منطقة الدراسة غير متاح لنوع حسابك حاليًا.' + '<br><span style="font-size:12.5px;opacity:.85">هذه الميزة مخصّصة لأنواع حسابات معيّنة (مثل الطلاب الجامعيين)' + (hasAvail ? '، والمقاعد الشاغرة أدناه للعلم فقط' : '') + '. للاستفسار راجع إدارة المركز.</span>';
+          ic = 'ban'; msg = 'حجز منطقة الدراسة غير متاح لنوع حسابك حاليًا.' + '<br><span style="font-size:12.5px;opacity:.85">هذه الميزة مخصّصة لأنواع حسابات معيّنة (مثل الطلاب الجامعيين)' + (hasAvail ? '، والمقاعد الشاغرة أدناه للعلم فقط' : '') + '. للاستفسار راجع إدارة المركز.</span>';
         } else if (allPast) {
-          ic = '🌙'; msg = 'انتهت فترات الحجز لهذا اليوم.';
+          ic = 'moon'; msg = 'انتهت فترات الحجز لهذا اليوم.';
         } else if (hasAvail) {
-          ic = '🔒'; msg = 'الفترات مكتملة أو غير قابلة للحجز حاليًا.';
+          ic = 'lock'; msg = 'الفترات مكتملة أو غير قابلة للحجز حاليًا.';
         }
-        bodyEl.appendChild(el('<div class="sz-banner"><div class="ico">' + ic + '</div><div>' + msg + '</div></div>'));
+        bodyEl.appendChild(el('<div class="sz-banner"><div class="ico">' + Icon(ic) + '</div><div>' + msg + '</div></div>'));
         renderSlotOverview(slots, data.legend);
         return;
       }
@@ -473,7 +479,7 @@
           btnLoading(confirm, true);
           const r = await Api.szBook(starts, ends, accepted);
           btnLoading(confirm, false);
-          if (r.ok) { toast('تم الحجز بنجاح ✅', 'ok'); go('#/bookings'); return; }
+          if (r.ok) { toast('تم الحجز بنجاح', 'ok'); go('#/bookings'); return; }
           if (needsTerms(r) && !accepted) { termsFlow(() => doBook(true)); return; }
           toast(r.message || (r.errors && Object.values(r.errors)[0][0]) || 'تعذّر الحجز', 'err');
         }
@@ -491,7 +497,7 @@
       '<div class="page">' +
       '<div class="appbar center"><h1>مشاركاتي</h1></div>' +
       '<div class="pagepad">' +
-      '  <div class="set-item" id="goEnroll" style="margin-bottom:14px"><span>📋 أنشطتي وتسجيلاتي (الفعاليات والتدريبات)</span><span class="chev">›</span></div>' +
+      '  <div class="set-item" id="goEnroll" style="margin-bottom:14px"><span class="si"><span class="si-ic">' + Icon('list') + '</span>أنشطتي وتسجيلاتي (الفعاليات والتدريبات)</span><span class="chev">' + Icon('chevron') + '</span></div>' +
       '  <div class="tabs"><button class="on" data-t="study">حجز الدراسة</button><button data-t="sessions">جلساتي</button><button data-t="trainings">تدريباتي</button></div>' +
       '  <div id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div>' +
       '</div></div>'
@@ -510,8 +516,8 @@
       const fn = t === 'sessions' ? Api.mySessions : Api.myTrainings;
       fn().then(r => {
         const list = (r.data && (r.data.data || r.data.sessions || r.data.trainings || r.data)) || [];
-        if (!r.ok) return empty('⚠️', r.message || 'تعذّر التحميل');
-        if (!Array.isArray(list) || !list.length) return empty(t === 'sessions' ? '🎓' : '📘', t === 'sessions' ? 'لا توجد جلسات.' : 'لا توجد تدريبات.');
+        if (!r.ok) return empty(Icon('alert'), r.message || 'تعذّر التحميل');
+        if (!Array.isArray(list) || !list.length) return empty(t === 'sessions' ? Icon('graduation') : Icon('book'), t === 'sessions' ? 'لا توجد جلسات.' : 'لا توجد تدريبات.');
         body.innerHTML = '';
         list.forEach(s => {
           const title = s.title || s.name || s.activity_name || (s.activity && s.activity.name) || (t === 'sessions' ? 'جلسة' : 'تدريب');
@@ -525,8 +531,8 @@
     function loadStudy() {
       Api.szMyBookings().then(r => {
         const list = (r.data && (r.data.bookings || r.data)) || [];
-        if (!r.ok) return empty('⚠️', r.message || 'تعذّر التحميل');
-        if (!list.length) return empty('🎟️', 'لا توجد حجوزات بعد.<br>احجز وقتك من منطقة الدراسة.');
+        if (!r.ok) return empty(Icon('alert'), r.message || 'تعذّر التحميل');
+        if (!list.length) return empty(Icon('ticket'), 'لا توجد حجوزات بعد.<br>احجز وقتك من منطقة الدراسة.');
         body.innerHTML = '';
         list.forEach(b => {
           const when = (b.starts_at_label || b.starts_at || '') + ' — ' + (b.ends_at_label || b.ends_at_short || b.ends_at || '');
@@ -535,7 +541,7 @@
           const card = el('<div class="bk"><div class="when">' + (b.date || '') + '</div><div class="meta">' + when + '</div>' + (status ? ('<span class="tag" style="background:' + color + '33;color:' + color + '">' + status + '</span>') : '') + '</div>');
           const editable = (b.id != null) && !b.is_past && (b.status !== 'cancelled') && (b.can_edit !== false) && (b.is_editable !== false);
           if (editable) {
-            const eb = el('<button class="btn secondary" style="min-height:40px;margin-top:6px">✎ تعديل الحجز</button>');
+            const eb = el('<button class="btn secondary" style="min-height:40px;margin-top:6px">' + Icon('edit') + ' تعديل الحجز</button>');
             eb.addEventListener('click', () => editBookingFlow(b, loadStudy));
             card.appendChild(eb);
           }
@@ -578,12 +584,12 @@
     if (!h && !mm) return 'لحظات';
     return (h ? (h + ' س ') : '') + (mm ? (mm + ' د') : '').trim();
   }
-  const TX_ICON = { charge: '💰', gift: '🎁', monthly_expiry: '⌛', library_use: '📖', booking_prepayment: '📅', penalty: '⚠️', refund: '↩️' };
+  const TX_ICON = { charge: 'token', gift: 'gift', monthly_expiry: 'hourglass', library_use: 'book', booking_prepayment: 'calendar', penalty: 'alert', refund: 'refresh' };
 
   function screenTokens() {
     const node = el(
       '<div class="page">' +
-      '<div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">سجل منطقة الدراسة</h1></div>' +
+      '<div class="appbar"><button class="backx" id="back">' + Icon('back') + '</button><h1 style="font-size:19px">سجل منطقة الدراسة</h1></div>' +
       '<div class="pagepad">' +
       '  <div class="tabs"><button class="on" data-t="balance">سجل الرصيد</button><button data-t="entry">الدخول والخروج</button></div>' +
       '  <div id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div>' +
@@ -606,7 +612,7 @@
 
     function renderBalance() {
       withData(d => {
-        if (d._err) return empty('⚠️', d._err || 'تعذّر تحميل السجل');
+        if (d._err) return empty(Icon('alert'), d._err || 'تعذّر تحميل السجل');
         const st = d.stats || {};
         const txs = d.transactions || [];
         let h = '<div class="statgrid">' +
@@ -614,15 +620,15 @@
           '<div class="statcard"><div class="lbl">مشحون هذا الشهر</div><div class="num" style="color:var(--ok)">+' + (st.earned_tokens_this_month || 0) + '</div></div>' +
           '<div class="statcard"><div class="lbl">مستخدَم هذا الشهر</div><div class="num" style="color:var(--danger)">' + (st.used_tokens_this_month ? '−' + st.used_tokens_this_month : 0) + '</div></div>' +
           '</div>';
-        if (st.next_expiration_at) h += '<div class="note" style="font-size:13px;text-align:center;margin-bottom:6px">⌛ تجديد الرصيد الشهري في <b dir="ltr">' + st.next_expiration_at + '</b></div>';
+        if (st.next_expiration_at) h += '<div class="note" style="font-size:13px;text-align:center;margin-bottom:6px">' + Icon('hourglass') + ' تجديد الرصيد الشهري في <b dir="ltr">' + st.next_expiration_at + '</b></div>';
         h += '<div class="sec-head">كل الحركات</div>';
-        if (!txs.length) { empty('🧾', 'لا توجد حركات بعد.'); return; }
+        if (!txs.length) { empty(Icon('receipt'), 'لا توجد حركات بعد.'); return; }
         h += txs.map(txRow).join('');
         body.innerHTML = h;
       });
     }
     function txRow(t) {
-      const ic = TX_ICON[t.transaction_type] || '🔁';
+      const ic = Icon(TX_ICON[t.transaction_type] || 'refresh');
       const amt = +t.amount || 0;
       const cls = amt > 0 ? 'pos' : (amt < 0 ? 'neg' : '');
       const amtTxt = (amt > 0 ? '+' : '') + amt;
@@ -635,18 +641,18 @@
 
     function renderEntry() {
       withData(d => {
-        if (d._err) return empty('⚠️', d._err || 'تعذّر تحميل السجل');
+        if (d._err) return empty(Icon('alert'), d._err || 'تعذّر تحميل السجل');
         const sessions = (d.transactions || []).filter(t => t.session && (t.session.from || t.session.to));
-        if (!sessions.length) { empty('🚪', 'لا توجد جلسات دخول/خروج مسجّلة بعد.'); return; }
+        if (!sessions.length) { empty(Icon('arrow-left-right'), 'لا توجد جلسات دخول/خروج مسجّلة بعد.'); return; }
         body.innerHTML = '<div class="sec-head">جلسات الدخول والخروج</div>' + sessions.map(t => {
           const a = parseStamp(t.session.from), b = parseStamp(t.session.to);
           const dur = durLabel(a, b);
           const auto = /إغلاق تلقائي|لم يتم تسجيل الخروج/.test(t.title || '');
           const cost = (+t.amount || 0);
-          return '<div class="log-row"><div class="lic">' + (auto ? '⚠️' : '📖') + '</div>' +
+          return '<div class="log-row"><div class="lic">' + (auto ? Icon('alert') : Icon('book')) + '</div>' +
             '<div class="lmain"><div class="ltitle">' + dateOnly(t.session.from) + (dur ? ' · <span style="color:var(--muted);font-weight:600">' + dur + '</span>' : '') + '</div>' +
             '<div class="session-span"><span class="in">' + timeOnly(t.session.from) + '</span><span class="arr">←</span><span class="out">' + timeOnly(t.session.to) + '</span></div>' +
-            (auto ? '<div class="lmeta">⚠️ أُغلقت تلقائيًّا (لم يُسجَّل الخروج)</div>' : '') + '</div>' +
+            (auto ? '<div class="lmeta">' + Icon('alert') + ' أُغلقت تلقائيًّا (لم يُسجَّل الخروج)</div>' : '') + '</div>' +
             '<div class="lamt ' + (cost < 0 ? 'neg' : '') + '">' + (cost ? cost : '0') + '<span class="lbal">توكِن</span></div></div>';
         }).join('');
       });
@@ -660,7 +666,7 @@
   }
 
   /* ---------- الفعاليات والأنشطة ---------- */
-  const ACT_TYPE_ICON = { event: '📅', training: '🎓', workshop: '🛠️', project: '💼', volunteer: '❤️', volunteer_activity: '❤️', conference: '🎤' };
+  const ACT_TYPE_ICON = { event: 'calendar-event', training: 'graduation', workshop: 'briefcase', project: 'briefcase', volunteer: 'heart', volunteer_activity: 'heart', conference: 'users' };
   const ACT_STATUS_COLOR = { new: 'var(--accent-2)', available: 'var(--ok)', filled: 'var(--amber)', finished: 'var(--muted)', cancelled: 'var(--danger)' };
   const ENROLL_COLOR = { accepted: 'var(--ok)', pending_review: 'var(--amber)', waiting_list: 'var(--accent-2)', rejected: 'var(--danger)', withdrawn: 'var(--muted)', cancelled: 'var(--danger)' };
   function esc(s) { return String(s == null ? '' : s).replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])); }
@@ -669,9 +675,9 @@
   // بطاقة نشاط موحّدة (للتصفّح والتسجيلات)
   function activityCard(a, opts) {
     opts = opts || {};
-    const icon = ACT_TYPE_ICON[a.type] || ACT_TYPE_ICON[a.subtype] || '📌';
+    const iconName = ACT_TYPE_ICON[a.type] || ACT_TYPE_ICON[a.subtype] || 'star';
     const sColor = ACT_STATUS_COLOR[a.status] || 'var(--muted)';
-    const img = a.first_image_url ? ('<img src="' + esc(a.first_image_url) + '" alt="" />') : ('<span class="ph">' + icon + '</span>');
+    const img = a.first_image_url ? ('<img src="' + esc(a.first_image_url) + '" alt="" />') : ('<span class="ph">' + Icon(iconName, 'xl') + '</span>');
     const dateTxt = [a.start_date, (a.end_date && a.end_date !== a.start_date) ? ('← ' + a.end_date) : ''].filter(Boolean).join(' ');
     const loc = a.location && (a.location.address || a.location.detailed_address);
     const spots = (a.available_spots != null && a.capacity != null)
@@ -679,13 +685,13 @@
       : (a.capacity != null ? '<span class="spots">السعة: <b>' + a.capacity + '</b></span>' : '');
     const card = el('<div class="act-card">' +
       '<div class="act-banner">' + img +
-      '<span class="type-pill">' + icon + ' ' + esc(a.type_label || a.subtype_label || 'نشاط') + '</span>' +
+      '<span class="type-pill">' + Icon(iconName) + ' ' + esc(a.type_label || a.subtype_label || 'نشاط') + '</span>' +
       (a.status_label ? '<span class="status-pill" style="background:' + sColor + ';color:#fff">' + esc(a.status_label) + '</span>' : '') +
       '</div>' +
       '<div class="act-body"><div class="act-title">' + esc(a.title || 'نشاط') + '</div>' +
-      (dateTxt ? '<div class="act-meta"><span class="mi">📆</span>' + esc(dateTxt) + (a.total_hours ? (' · ' + a.total_hours + ' ساعة') : '') + '</div>' : '') +
-      (loc ? '<div class="act-meta"><span class="mi">📍</span>' + esc(loc) + '</div>' : '') +
-      (a.facilitator ? '<div class="act-meta"><span class="mi">👤</span>' + esc(a.facilitator) + '</div>' : '') +
+      (dateTxt ? '<div class="act-meta"><span class="mi">' + Icon('calendar') + '</span>' + esc(dateTxt) + (a.total_hours ? (' · ' + a.total_hours + ' ساعة') : '') + '</div>' : '') +
+      (loc ? '<div class="act-meta"><span class="mi">' + Icon('pin') + '</span>' + esc(loc) + '</div>' : '') +
+      (a.facilitator ? '<div class="act-meta"><span class="mi">' + Icon('user') + '</span>' + esc(a.facilitator) + '</div>' : '') +
       '<div class="act-foot">' + (opts.footLeft || spots) + (opts.footRight || '') + '</div>' +
       '</div></div>');
     if (a.id != null && opts.link !== false) card.addEventListener('click', () => go('#/activity/' + a.id));
@@ -695,9 +701,9 @@
   function screenEvents() {
     const node = el(
       '<div class="page">' +
-      '<div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">الفعاليات والأنشطة</h1></div>' +
+      '<div class="appbar"><button class="backx" id="back">' + Icon('back') + '</button><h1 style="font-size:19px">الفعاليات والأنشطة</h1></div>' +
       '<div class="pagepad">' +
-      '  <div class="set-item" data-nav="#/enrollments" style="margin-bottom:14px"><span>📋 أنشطتي وتسجيلاتي</span><span class="chev">›</span></div>' +
+      '  <div class="set-item" data-nav="#/enrollments" style="margin-bottom:14px"><span class="si"><span class="si-ic">' + Icon('list') + '</span>أنشطتي وتسجيلاتي</span><span class="chev">' + Icon('chevron') + '</span></div>' +
       '  <div id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div>' +
       '</div></div>'
     );
@@ -709,8 +715,8 @@
     Api.activities().then(r => {
       body.innerHTML = '';
       const list = (r.data && (Array.isArray(r.data) ? r.data : (r.data.events || r.data.activities || r.data.data))) || [];
-      if (!r.ok) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
-      if (!Array.isArray(list) || !list.length) { body.appendChild(el('<div class="empty"><div class="ico">📅</div>لا توجد فعاليات متاحة حاليًا.<br>تابعنا — ستظهر الفعاليات والورش الجديدة هنا.</div>')); return; }
+      if (!r.ok) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
+      if (!Array.isArray(list) || !list.length) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('calendar-event') + '</div>لا توجد فعاليات متاحة حاليًا.<br>تابعنا — ستظهر الفعاليات والورش الجديدة هنا.</div>')); return; }
       list.forEach(a => body.appendChild(activityCard(a)));
     });
   }
@@ -719,7 +725,7 @@
   function screenActivityDetails(id) {
     const node = el(
       '<div class="page">' +
-      '<div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">تفاصيل النشاط</h1></div>' +
+      '<div class="appbar"><button class="backx" id="back">' + Icon('back') + '</button><h1 style="font-size:19px">تفاصيل النشاط</h1></div>' +
       '<div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>'
     );
     node.querySelector('#back').addEventListener('click', () => history.back());
@@ -727,29 +733,29 @@
     const body = node.querySelector('#body');
     Api.activityDetails(id).then(r => {
       body.innerHTML = '';
-      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر تحميل النشاط') + '</div>')); return; }
+      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + (r.message || 'تعذّر تحميل النشاط') + '</div>')); return; }
       const a = r.data.activity || r.data;
-      const icon = ACT_TYPE_ICON[a.type] || '📌';
+      const iconName = ACT_TYPE_ICON[a.type] || 'star';
       const sColor = ACT_STATUS_COLOR[a.status] || 'var(--muted)';
-      const img = a.first_image_url ? ('<div class="act-banner detail-hero"><img src="' + esc(a.first_image_url) + '" alt="" /></div>') : ('<div class="act-banner detail-hero"><span class="ph">' + icon + '</span></div>');
+      const img = a.first_image_url ? ('<div class="act-banner detail-hero"><img src="' + esc(a.first_image_url) + '" alt="" /></div>') : ('<div class="act-banner detail-hero"><span class="ph">' + Icon(iconName, 'xxl') + '</span></div>');
       body.appendChild(el(img));
       const head = el('<div style="margin-top:14px">' +
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">' +
-        '<span class="ch" style="background:var(--surface-2);border-radius:20px;padding:5px 12px;font-size:13px;font-weight:700">' + icon + ' ' + esc(a.type_label || a.subtype_label || 'نشاط') + '</span>' +
+        '<span class="ch">' + Icon(iconName) + ' ' + esc(a.type_label || a.subtype_label || 'نشاط') + '</span>' +
         (a.status_label ? statusBadge(sColor, a.status_label) : '') + '</div>' +
         '<h2 style="font-size:21px;font-weight:800;line-height:1.35;margin:0">' + esc(a.title || 'نشاط') + '</h2></div>');
       body.appendChild(head);
 
       const chips = [];
-      if (a.start_date) chips.push('📆 ' + a.start_date + (a.end_date && a.end_date !== a.start_date ? (' ← ' + a.end_date) : ''));
-      if (a.total_hours) chips.push('⏱️ ' + a.total_hours + ' ساعة' + (a.total_days > 1 ? (' · ' + a.total_days + ' أيام') : ''));
-      if (a.location && (a.location.address || a.location.detailed_address)) chips.push('📍 ' + [a.location.address, a.location.detailed_address].filter(Boolean).join(' - '));
-      if (a.facilitator) chips.push('👤 ' + a.facilitator);
-      if (a.capacity != null) chips.push('👥 السعة ' + a.capacity + (a.available_spots != null ? (' · متاح ' + a.available_spots) : ''));
-      if (a.enrollment_type_label) chips.push('✅ ' + a.enrollment_type_label);
-      if (a.token_rules && a.token_rules.join_cost) chips.push('🎟️ التكلفة ' + a.token_rules.join_cost + ' توكِن');
-      if (a.token_rules && a.token_rules.reward) chips.push('🎁 مكافأة ' + a.token_rules.reward);
-      if (chips.length) body.appendChild(el('<div class="chipline">' + chips.map(c => '<span class="ch">' + esc(c) + '</span>').join('') + '</div>'));
+      if (a.start_date) chips.push(['calendar', a.start_date + (a.end_date && a.end_date !== a.start_date ? (' ← ' + a.end_date) : '')]);
+      if (a.total_hours) chips.push(['clock', a.total_hours + ' ساعة' + (a.total_days > 1 ? (' · ' + a.total_days + ' أيام') : '')]);
+      if (a.location && (a.location.address || a.location.detailed_address)) chips.push(['pin', [a.location.address, a.location.detailed_address].filter(Boolean).join(' - ')]);
+      if (a.facilitator) chips.push(['user', a.facilitator]);
+      if (a.capacity != null) chips.push(['users', 'السعة ' + a.capacity + (a.available_spots != null ? (' · متاح ' + a.available_spots) : '')]);
+      if (a.enrollment_type_label) chips.push(['check', a.enrollment_type_label]);
+      if (a.token_rules && a.token_rules.join_cost) chips.push(['ticket', 'التكلفة ' + a.token_rules.join_cost + ' توكِن']);
+      if (a.token_rules && a.token_rules.reward) chips.push(['gift', 'مكافأة ' + a.token_rules.reward]);
+      if (chips.length) body.appendChild(el('<div class="chipline">' + chips.map(c => '<span class="ch">' + Icon(c[0]) + ' ' + esc(c[1]) + '</span>').join('') + '</div>'));
 
       if (a.description) { body.appendChild(el('<div class="sec-head">الوصف</div>')); const d = el('<div class="note" style="white-space:pre-wrap;line-height:1.9"></div>'); d.textContent = a.description; body.appendChild(d); }
 
@@ -757,22 +763,23 @@
       const canJoin = a.joining_enabled === true && !a.is_full && a.status !== 'finished' && a.status !== 'cancelled' && !a.is_enrollment_closed;
       const foot = el('<div style="margin-top:18px"></div>');
       if (canJoin) {
-        const btn = el('<button class="btn block">' + (a.enrollment_type === 'manual_approval' || a.enrollment_type === 'request_approval' ? '📨 طلب الانضمام' : '✅ ' + (a.joining_label || 'انضمام')) + '</button>');
+        const joinLabel = (a.enrollment_type === 'manual_approval' || a.enrollment_type === 'request_approval') ? 'طلب الانضمام' : (a.joining_label || 'انضمام');
+        const btn = el('<button class="btn block">' + Icon('plus') + ' ' + joinLabel + '</button>');
         let armed = false;
         btn.addEventListener('click', async () => {
-          if (!armed) { armed = true; btn.textContent = 'اضغط للتأكيد'; setTimeout(() => { if (btn) { armed = false; btn.textContent = '✅ تأكيد الانضمام'; } }, 4000); return; }
+          if (!armed) { armed = true; btn.innerHTML = Icon('check') + ' اضغط للتأكيد'; setTimeout(() => { if (btn) { armed = false; btn.innerHTML = Icon('plus') + ' ' + joinLabel; } }, 4000); return; }
           btnLoading(btn, true);
           const rr = await Api.enroll(a.id);
           btnLoading(btn, false);
-          if (rr.ok) { toast('تم تسجيلك ✅', 'ok'); go('#/enrollments'); return; }
-          if (needsTerms(rr)) { termsFlow(async () => { const r2 = await Api.enroll(a.id); if (r2.ok) { toast('تم تسجيلك ✅', 'ok'); go('#/enrollments'); } else toast(r2.message || 'تعذّر التسجيل', 'err'); }); return; }
-          armed = false; btn.textContent = '✅ انضمام';
+          if (rr.ok) { toast('تم تسجيلك بنجاح', 'ok'); go('#/enrollments'); return; }
+          if (needsTerms(rr)) { termsFlow(async () => { const r2 = await Api.enroll(a.id); if (r2.ok) { toast('تم تسجيلك بنجاح', 'ok'); go('#/enrollments'); } else toast(r2.message || 'تعذّر التسجيل', 'err'); }); return; }
+          armed = false; btn.innerHTML = Icon('plus') + ' ' + joinLabel;
           toast(rr.message || (rr.errors && Object.values(rr.errors)[0][0]) || 'تعذّر التسجيل', 'err');
         });
         foot.appendChild(btn);
       } else {
         const note = a.joining_note || (a.is_full ? 'اكتمل العدد.' : (a.status === 'finished' ? 'انتهى هذا النشاط.' : 'التسجيل غير متاح حاليًا.'));
-        foot.appendChild(el('<div class="note" style="text-align:center;color:var(--muted)">🔒 ' + esc(note) + '</div>'));
+        foot.appendChild(el('<div class="note center" style="color:var(--muted)">' + Icon('lock') + ' ' + esc(note) + '</div>'));
       }
       body.appendChild(foot);
     });
@@ -782,7 +789,7 @@
   function screenEnrollments() {
     const node = el(
       '<div class="page">' +
-      '<div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">أنشطتي وتسجيلاتي</h1></div>' +
+      '<div class="appbar"><button class="backx" id="back">' + Icon('back') + '</button><h1 style="font-size:19px">أنشطتي وتسجيلاتي</h1></div>' +
       '<div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>'
     );
     node.querySelector('#back').addEventListener('click', () => history.back());
@@ -791,14 +798,14 @@
     const body = node.querySelector('#body');
     Api.myEnrollments().then(r => {
       body.innerHTML = '';
-      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
+      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
       const st = r.data.stats || {};
       const list = r.data.enrollments || r.data.data || [];
       body.appendChild(el('<div class="statgrid">' +
         '<div class="statcard"><div class="lbl">أنشطة حضرتها</div><div class="num">' + (st.attended_activities_count || 0) + '</div></div>' +
         '<div class="statcard"><div class="lbl">ساعات الحضور</div><div class="num" style="color:var(--accent-2)">' + (st.attended_hours || 0) + '<small> س</small></div></div>' +
         '</div>'));
-      if (!list.length) { body.appendChild(el('<div class="empty"><div class="ico">📋</div>لم تسجّل في أي نشاط بعد.<br>تصفّح الفعاليات وسجّل من هناك.</div>')); return; }
+      if (!list.length) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('list') + '</div>لم تسجّل في أي نشاط بعد.<br>تصفّح الفعاليات وسجّل من هناك.</div>')); return; }
       body.appendChild(el('<div class="sec-head">تسجيلاتي</div>'));
       list.forEach(en => {
         const a = en.activity || {};
@@ -819,23 +826,23 @@
     const step = (n, t) => '<div class="info-row"><span class="ic" style="background:var(--accent);color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800">' + n + '</span><div><div class="v" dir="auto" style="font-weight:600">' + t + '</div></div></div>';
     const node = el(
       '<div class="page">' +
-      '<div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">تثبيت التطبيق</h1></div>' +
+      '<div class="appbar"><button class="backx" id="back">' + Icon('back') + '</button><h1 style="font-size:19px">تثبيت التطبيق</h1></div>' +
       '<div class="pagepad">' +
-      (isStandalone() ? '<div class="qr-window ok" style="max-width:none">✅ التطبيق مُثبَّت ويعمل من الشاشة الرئيسية.</div>' : '') +
+      (isStandalone() ? '<div class="qr-window ok" style="max-width:none">' + Icon('check') + ' التطبيق مُثبَّت ويعمل من الشاشة الرئيسية.</div>' : '') +
       '<div class="bigcard" style="margin-bottom:16px">' +
-      '<div style="font-weight:800;margin-bottom:4px">📲 أضِف دومينز إلى شاشتك الرئيسية</div>' +
+      '<div style="font-weight:800;margin-bottom:4px;display:flex;align-items:center;gap:8px">' + Icon('share') + ' أضِف دومينز إلى شاشتك الرئيسية</div>' +
       '<div class="muted" style="font-size:13.5px">ثبّت الموقع كتطبيق ليفتح بملء الشاشة بأيقونة مستقلّة — دون متجر التطبيقات.</div>' +
       '</div>' +
-      '<div class="sec-head">📱 على iPhone / iPad (Safari)</div>' +
+      '<div class="sec-head">' + Icon('share') + ' على iPhone / iPad (Safari)</div>' +
       step('1', 'افتح الموقع في متصفّح <b>Safari</b>.') +
-      step('2', 'اضغط زر المشاركة <b>⬆︎</b> (المربّع مع السهم للأعلى) في شريط Safari السفلي.') +
+      step('2', 'اضغط زر المشاركة (المربّع مع السهم للأعلى) في شريط Safari السفلي.') +
       step('3', 'اختر <b>«إضافة إلى الشاشة الرئيسية» (Add to Home Screen)</b>.') +
       step('4', 'اضغط <b>«إضافة»</b> — ستظهر أيقونة دومينز على شاشتك.') +
-      '<div class="sec-head">🤖 على Android (Chrome)</div>' +
+      '<div class="sec-head">' + Icon('android') + ' على Android (Chrome)</div>' +
       step('1', 'افتح الموقع في <b>Chrome</b>.') +
-      step('2', 'اضغط قائمة النقاط الثلاث <b>⋮</b> أعلى اليمين.') +
+      step('2', 'اضغط قائمة النقاط الثلاث أعلى اليمين.') +
       step('3', 'اختر <b>«تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»</b>.') +
-      '<a class="btn secondary block mt" href="android.html" target="_blank" style="text-decoration:none">🤖 تنزيل تطبيق الأندرويد (APK)</a>' +
+      '<a class="btn secondary block mt" href="android.html" target="_blank" style="text-decoration:none">' + Icon('android') + ' تنزيل تطبيق الأندرويد (APK)</a>' +
       '</div></div>'
     );
     node.querySelector('#back').addEventListener('click', () => history.back());
@@ -850,12 +857,95 @@
       if (!isIOS() || isStandalone()) return;
       if (localStorage.getItem('dw_install_hint') === 'dismissed') return;
       if (document.querySelector('.install-hint')) return;
-      const hint = el('<div class="install-hint">📲 ثبّت دومينز على شاشتك: المشاركة ⬆︎ ← «إضافة إلى الشاشة الرئيسية» '
-        + '<a id="ihmore">التفاصيل</a><button id="ihx" aria-label="إغلاق">✕</button></div>');
+      const hint = el('<div class="install-hint">' + Icon('share') + '<span>ثبّت دومينز على شاشتك: المشاركة ← «إضافة إلى الشاشة الرئيسية» '
+        + '<a id="ihmore">التفاصيل</a></span><button id="ihx" aria-label="إغلاق">' + Icon('x') + '</button></div>');
       document.body.appendChild(hint);
       hint.querySelector('#ihx').addEventListener('click', () => { try { localStorage.setItem('dw_install_hint', 'dismissed'); } catch (e) {} hint.remove(); });
       hint.querySelector('#ihmore').addEventListener('click', () => { hint.remove(); go('#/install'); });
     } catch (e) {}
+  }
+
+  /* ---------- رسوم الترحيب (SVG) ---------- */
+  const WL_ILLUS = {
+    welcome:
+      '<svg viewBox="0 0 260 190" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><linearGradient id="wg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a5bf0"/><stop offset="1" stop-color="#7c5cff"/></linearGradient></defs>' +
+      '<circle cx="130" cy="95" r="78" fill="url(#wg1)" opacity="0.14"/>' +
+      '<circle cx="130" cy="95" r="54" fill="url(#wg1)" opacity="0.2"/>' +
+      '<rect x="92" y="70" width="76" height="66" rx="8" fill="#1d2340" stroke="#55bee5" stroke-width="2"/>' +
+      '<path d="M86 72l44-26 44 26" fill="none" stroke="#7c5cff" stroke-width="3" stroke-linejoin="round"/>' +
+      '<rect x="106" y="90" width="16" height="16" rx="3" fill="#55bee5"/><rect x="138" y="90" width="16" height="16" rx="3" fill="#55bee5"/>' +
+      '<rect x="120" y="116" width="20" height="20" rx="3" fill="#6c5ce7"/>' +
+      '<circle cx="130" cy="44" r="9" fill="#f5a623"/>' +
+      '<path d="M181 52l2.4 5 5 2.4-5 2.4-2.4 5-2.4-5-5-2.4 5-2.4z" fill="#55bee5"/>' +
+      '<path d="M74 104l1.8 3.7 3.7 1.8-3.7 1.8-1.8 3.7-1.8-3.7-3.7-1.8 3.7-1.8z" fill="#f5a623"/>' +
+      '</svg>',
+    study:
+      '<svg viewBox="0 0 260 190" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><linearGradient id="wg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a5bf0"/><stop offset="1" stop-color="#55bee5"/></linearGradient></defs>' +
+      '<circle cx="130" cy="92" r="76" fill="url(#wg2)" opacity="0.14"/>' +
+      '<rect x="66" y="128" width="128" height="10" rx="4" fill="#2a3150"/>' +
+      '<rect x="78" y="100" width="58" height="30" rx="4" fill="#1d2340" stroke="#55bee5" stroke-width="2"/>' +
+      '<path d="M107 100v30M78 115h58" stroke="#55bee5" stroke-width="2"/>' +
+      '<rect x="146" y="86" width="40" height="44" rx="4" fill="#6c5ce7"/>' +
+      '<path d="M166 86v44M146 108h40" stroke="#fff" stroke-width="2" opacity="0.5"/>' +
+      '<rect x="150" y="60" width="8" height="30" rx="3" fill="#2a3150"/><circle cx="154" cy="56" r="10" fill="#f5a623"/>' +
+      '<circle cx="107" cy="150" r="7" fill="#55bee5"/><rect x="100" y="156" width="14" height="4" rx="2" fill="#55bee5"/>' +
+      '</svg>',
+    events:
+      '<svg viewBox="0 0 260 190" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><linearGradient id="wg3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#55bee5"/></linearGradient></defs>' +
+      '<circle cx="130" cy="92" r="76" fill="url(#wg3)" opacity="0.14"/>' +
+      '<rect x="86" y="62" width="88" height="74" rx="9" fill="#1d2340" stroke="#7c5cff" stroke-width="2"/>' +
+      '<path d="M86 84h88" stroke="#7c5cff" stroke-width="2"/>' +
+      '<rect x="106" y="54" width="6" height="16" rx="3" fill="#55bee5"/><rect x="148" y="54" width="6" height="16" rx="3" fill="#55bee5"/>' +
+      '<circle cx="110" cy="104" r="7" fill="#55bee5"/><circle cx="130" cy="104" r="7" fill="#f5a623"/><circle cx="150" cy="104" r="7" fill="#6c5ce7"/>' +
+      '<circle cx="110" cy="122" r="7" fill="#2a3150"/><circle cx="130" cy="122" r="7" fill="#37d399"/><circle cx="150" cy="122" r="7" fill="#2a3150"/>' +
+      '<path d="M196 70l2.6 5.4 5.4 2.6-5.4 2.6-2.6 5.4-2.6-5.4-5.4-2.6 5.4-2.6z" fill="#f5a623"/>' +
+      '</svg>',
+    qr:
+      '<svg viewBox="0 0 260 190" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><linearGradient id="wg4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a5bf0"/><stop offset="1" stop-color="#7c5cff"/></linearGradient></defs>' +
+      '<circle cx="130" cy="92" r="76" fill="url(#wg4)" opacity="0.14"/>' +
+      '<path d="M70 132V72a14 14 0 0 1 14-14M190 132V72a14 14 0 0 0-14-14" stroke="#55bee5" stroke-width="3" stroke-linecap="round"/>' +
+      '<rect x="98" y="54" width="64" height="94" rx="12" fill="#1d2340" stroke="#7c5cff" stroke-width="2"/>' +
+      '<rect x="110" y="72" width="16" height="16" rx="2" fill="#eef0f8"/><rect x="134" y="72" width="16" height="16" rx="2" fill="#eef0f8"/>' +
+      '<rect x="110" y="96" width="16" height="16" rx="2" fill="#eef0f8"/><rect x="134" y="96" width="7" height="7" rx="1" fill="#eef0f8"/><rect x="143" y="105" width="7" height="7" rx="1" fill="#eef0f8"/>' +
+      '<rect x="120" y="128" width="20" height="4" rx="2" fill="#2a3150"/>' +
+      '<path d="M150 120l-24 0" stroke="#37d399" stroke-width="3" stroke-linecap="round" opacity="0"/>' +
+      '</svg>'
+  };
+
+  function screenWelcome() {
+    const slides = [
+      { k: 'welcome', title: 'أهلاً بك في دومينز', text: 'منصّتك لحجز منطقة الدراسة والمشاركة في الفعاليات والأنشطة — من مكان واحد.' },
+      { k: 'study', title: 'احجز مكانك للدراسة', text: 'اختر فترتك في قاعة المكتبة بسهولة، وتابِع رصيد التوكِنز وسِجلّ ساعاتك.' },
+      { k: 'events', title: 'شارِك في الفعاليات', text: 'تصفّح الورش والفعاليات والأنشطة التطوّعية، وسجّل فيها بضغطة واحدة.' },
+      { k: 'qr', title: 'ادخل برمزٍ سريع', text: 'يظهر رمز الدخول تلقائيًّا قبل موعد حجزك، لتمسحه عند بوّابة المركز.' }
+    ];
+    let i = 0;
+    const node = el(
+      '<div class="screen welcome">' +
+      '<div class="wl-top"><button class="wl-skip" id="skip">تخطٍّ</button></div>' +
+      '<div class="wl-body"><div class="wl-illus" id="illus"></div><h1 class="wl-title" id="t"></h1><p class="wl-text" id="x"></p></div>' +
+      '<div class="wl-foot"><div class="wl-dots" id="dots"></div><button class="btn block" id="next"></button></div>' +
+      '</div>'
+    );
+    render(node);
+    const illus = node.querySelector('#illus'), tEl = node.querySelector('#t'), xEl = node.querySelector('#x');
+    const dots = node.querySelector('#dots'), next = node.querySelector('#next');
+    function finish() { try { localStorage.setItem('dw_onboarded', '1'); } catch (e) {} const p = Api.getProfile() || {}; go((!p.first_name) ? '#/complete-profile' : '#/'); }
+    node.querySelector('#skip').addEventListener('click', finish);
+    function paint() {
+      const s = slides[i];
+      illus.innerHTML = WL_ILLUS[s.k];
+      tEl.textContent = s.title; xEl.textContent = s.text;
+      dots.innerHTML = slides.map((_, j) => '<span class="wl-dot' + (j === i ? ' on' : '') + '"></span>').join('');
+      next.textContent = (i === slides.length - 1) ? 'ابدأ الآن' : 'التالي';
+      illus.classList.remove('in'); void illus.offsetWidth; illus.classList.add('in');
+    }
+    next.addEventListener('click', () => { if (i < slides.length - 1) { i++; paint(); } else finish(); });
+    paint();
   }
 
   /* ---------- مولّد QR ---------- */
@@ -876,7 +966,7 @@
   function screenQr() {
     const node = el(
       '<div class="screen" style="padding:0">' +
-      '<div class="topbar"><button class="back" id="back">→</button><h2>رمز الدخول</h2></div>' +
+      '<div class="topbar"><button class="back" id="back">' + Icon('back') + '</button><h2>رمز الدخول</h2></div>' +
       '<div class="pagepad center" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>'
     );
     node.querySelector('#back').addEventListener('click', () => go('#/'));
@@ -912,12 +1002,12 @@
         // نافذة الصلاحية + حالة الجلسة
         const vf = un.available_from || (booking && booking.qr_available_from);
         const vu = un.available_until || (booking && booking.qr_available_until);
-        if (vf || vu) body.appendChild(el('<div class="qr-window ok">⏱️ صالح' + (vf ? ' من <b dir="ltr">' + esc(timeOnly(vf)) + '</b>' : '') + (vu ? ' حتى <b dir="ltr">' + esc(timeOnly(vu)) + '</b>' : '') + '</div>'));
-        if (d.active_session) body.appendChild(el('<div class="qr-window" style="border-color:var(--ok);color:var(--ok)">✅ جلستك جارية الآن</div>'));
-        else if (d.active_break) body.appendChild(el('<div class="qr-window" style="border-color:var(--amber);color:var(--amber)">☕ أنت في استراحة</div>'));
-        if (d.wifi_info && (d.wifi_info.ssid || d.wifi_info.name)) body.appendChild(el('<div class="note" style="text-align:center">📶 شبكة: <b>' + esc(d.wifi_info.ssid || d.wifi_info.name) + '</b>' + (d.wifi_info.password ? (' · كلمة المرور: <b dir="ltr">' + esc(d.wifi_info.password) + '</b>') : '') + '</div>'));
+        if (vf || vu) body.appendChild(el('<div class="qr-window ok">' + Icon('clock') + ' صالح' + (vf ? ' من <b dir="ltr">' + esc(timeOnly(vf)) + '</b>' : '') + (vu ? ' حتى <b dir="ltr">' + esc(timeOnly(vu)) + '</b>' : '') + '</div>'));
+        if (d.active_session) body.appendChild(el('<div class="qr-window" style="border-color:var(--ok);color:var(--ok)">' + Icon('check') + ' جلستك جارية الآن</div>'));
+        else if (d.active_break) body.appendChild(el('<div class="qr-window" style="border-color:var(--amber);color:var(--amber)">' + Icon('coffee') + ' أنت في استراحة</div>'));
+        if (d.wifi_info && (d.wifi_info.ssid || d.wifi_info.name)) body.appendChild(el('<div class="note center">' + Icon('wifi') + ' شبكة: <b>' + esc(d.wifi_info.ssid || d.wifi_info.name) + '</b>' + (d.wifi_info.password ? (' · كلمة المرور: <b dir="ltr">' + esc(d.wifi_info.password) + '</b>') : '') + '</div>'));
         if (userCode) body.appendChild(el('<div class="qrcode-txt">كود العضو: <b dir="ltr">' + userCode + '</b></div>'));
-        const refresh = el('<button class="btn secondary block">↻ تحديث الرمز</button>');
+        const refresh = el('<button class="btn secondary block">' + Icon('refresh') + ' تحديث الرمز</button>');
         refresh.addEventListener('click', load);
         body.appendChild(refresh);
         // تحديث تلقائي كل 30ث (قد يتجدّد الرمز)
@@ -927,25 +1017,25 @@
 
       // 2) لا يوجد حجز اليوم → لا رمز
       if (un.reason === 'no_booking_today' || (!booking && !un.available_from)) {
-        const box = el('<div class="empty"><div class="ico">🎟️</div>' + (r.message || 'الدخول يتطلب حجزاً. احجز فترة للحصول على رمز الدخول.') + '</div>');
+        const box = el('<div class="empty"><div class="ico">' + Icon('ticket') + '</div>' + (r.message || 'الدخول يتطلب حجزاً. احجز فترة للحصول على رمز الدخول.') + '</div>');
         body.appendChild(box);
-        const cta = el('<button class="btn block">📅 احجز مكانك الآن</button>');
+        const cta = el('<button class="btn block">' + Icon('calendar') + ' احجز مكانك الآن</button>');
         cta.addEventListener('click', () => go('#/study-zone'));
         body.appendChild(cta);
-        body.appendChild(el('<div class="note" style="text-align:center;margin-top:14px">ℹ️ ' + WINDOW_NOTE + '</div>'));
+        body.appendChild(el('<div class="note center" style="margin-top:14px">' + Icon('info') + ' ' + WINDOW_NOTE + '</div>'));
         if (userCode) body.appendChild(el('<div class="qrcode-txt">كود العضو: <b dir="ltr">' + userCode + '</b></div>'));
         return;
       }
 
       // 3) يوجد حجز لكن الوقت لم يحن بعد → عدّاد تنازلي حتى available_from
       const vf = un.available_from || (booking && (booking.qr_available_from || booking.starts_at));
-      body.appendChild(el('<div class="empty" style="padding-bottom:10px"><div class="ico">⏳</div>لم يحن وقت ظهور الرمز بعد.</div>'));
+      body.appendChild(el('<div class="empty" style="padding-bottom:10px"><div class="ico">' + Icon('hourglass') + '</div>لم يحن وقت ظهور الرمز بعد.</div>'));
       if (booking && (booking.starts_at_label || booking.starts_at)) {
-        body.appendChild(el('<div class="qr-window">📅 حجزك: <b dir="ltr">' + esc(booking.starts_at_label || timeOnly(booking.starts_at)) + (booking.ends_at ? (' — ' + esc(booking.ends_at_label || timeOnly(booking.ends_at))) : '') + '</b></div>'));
+        body.appendChild(el('<div class="qr-window">' + Icon('calendar') + ' حجزك: <b dir="ltr">' + esc(booking.starts_at_label || timeOnly(booking.starts_at)) + (booking.ends_at ? (' — ' + esc(booking.ends_at_label || timeOnly(booking.ends_at))) : '') + '</b></div>'));
       }
       const cd = el('<div class="qr-countdown"></div>');
       body.appendChild(cd);
-      body.appendChild(el('<div class="note" style="text-align:center;margin-top:12px">ℹ️ ' + WINDOW_NOTE + '</div>'));
+      body.appendChild(el('<div class="note center" style="margin-top:12px">' + Icon('info') + ' ' + WINDOW_NOTE + '</div>'));
       if (userCode) body.appendChild(el('<div class="qrcode-txt">كود العضو: <b dir="ltr">' + userCode + '</b></div>'));
       const target = parseStamp(vf);
       function tick() {
@@ -974,23 +1064,23 @@
     const body = node.querySelector('#body');
     Api.me().then(r => {
       body.innerHTML = '';
-      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر تحميل الملف') + '</div>')); return; }
+      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + (r.message || 'تعذّر تحميل الملف') + '</div>')); return; }
       const d = r.data; Api.saveProfile(d);
       const facYear = [val(d.faculty), (d.academic_year ? ('السنة ' + val(d.academic_year)) : '')].filter(Boolean).join(' - ');
-      const avatar = d.avatar ? ('<img class="pf-av" src="' + d.avatar + '" alt="" />') : '<div class="pf-av pf-ph">👤</div>';
+      const avatar = d.avatar ? ('<img class="pf-av" src="' + d.avatar + '" alt="" />') : '<div class="pf-av pf-ph">' + Icon('user', 'xl') + '</div>';
       const active = (d.is_active !== false && d.status !== 'inactive');
       const head = el('<div class="pf-head">' + avatar +
         '<div class="pf-name">' + (d.full_name || ((d.first_name || '') + ' ' + (d.last_name || ''))) + '</div>' +
         (facYear ? '<div class="pf-sub">' + facYear + '</div>' : '') +
         '<div class="chips-row">' +
-        (active ? '<span class="chip-badge ok">✅ مُفعّل</span>' : '<span class="chip-badge" style="background:rgba(245,166,35,.15);color:var(--amber)">⏳ قيد التفعيل</span>') +
-        (d.user_type_label ? '<span class="chip-badge teal">👤 ' + d.user_type_label + '</span>' : '') +
+        (active ? '<span class="chip-badge ok">' + Icon('check') + ' مُفعّل</span>' : '<span class="chip-badge" style="background:rgba(245,166,35,.15);color:var(--amber)">' + Icon('hourglass') + ' قيد التفعيل</span>') +
+        (d.user_type_label ? '<span class="chip-badge teal">' + Icon('user') + ' ' + d.user_type_label + '</span>' : '') +
         '</div></div>');
       body.appendChild(head);
 
       // بطاقة إضافة البريد (إن لم يوجد)
       if (!d.email) {
-        const ec = el('<div class="bigcard" style="margin-bottom:16px"><div style="font-weight:800;margin-bottom:4px">أضف بريدك الإلكتروني</div><div class="muted" style="font-size:13.5px;margin-bottom:12px">أضف بريدًا إلكترونيًّا إلى حسابك لتتمكّن من تسجيل الدخول به.</div><button class="btn block" id="addemail">＋ إضافة البريد</button></div>');
+        const ec = el('<div class="bigcard" style="margin-bottom:16px"><div style="font-weight:800;margin-bottom:4px">أضف بريدك الإلكتروني</div><div class="muted" style="font-size:13.5px;margin-bottom:12px">أضف بريدًا إلكترونيًّا إلى حسابك لتتمكّن من تسجيل الدخول به.</div><button class="btn block" id="addemail">' + Icon('plus') + ' إضافة البريد</button></div>');
         ec.querySelector('#addemail').addEventListener('click', () => go('#/add-email'));
         body.appendChild(ec);
       }
@@ -1006,25 +1096,25 @@
       const tabBody = el('<div id="tabbody"></div>');
       body.appendChild(tabBody);
 
-      function infoRow(ic, k, v) { return '<div class="info-row"><span class="ic">' + ic + '</span><div><div class="k">' + k + '</div><div class="v" dir="auto">' + v + '</div></div></div>'; }
+      function infoRow(ic, k, v) { return '<div class="info-row"><span class="ic">' + Icon(ic) + '</span><div><div class="k">' + k + '</div><div class="v" dir="auto">' + v + '</div></div></div>'; }
       function renderInfo() {
         const residence = val(d.governorate) || val(d.area) || d.address || '';
         const basic = [
-          ['🛡️', 'الكود الشخصي', d.user_code],
-          ['🛡️', 'نوع الحساب', d.user_type_label],
-          ['📞', 'رقم الهاتف', d.phone_number],
-          ['📅', 'تاريخ الميلاد', d.birth_date],
-          ['📍', 'مكان الإقامة', residence],
+          ['shield', 'الكود الشخصي', d.user_code],
+          ['user', 'نوع الحساب', d.user_type_label],
+          ['phone', 'رقم الهاتف', d.phone_number],
+          ['calendar', 'تاريخ الميلاد', d.birth_date],
+          ['pin', 'مكان الإقامة', residence],
         ].filter(x => x[2]);
         const academic = [
-          ['🏛️', 'اسم الجامعة', val(d.university)],
-          ['🏛️', 'الكلية', val(d.faculty)],
-          ['🏛️', 'القسم', val(d.specialization) || val(d.department)],
-          ['🏛️', 'السنة الدراسية', d.academic_year ? ('السنة ' + val(d.academic_year)) : ''],
+          ['building', 'اسم الجامعة', val(d.university)],
+          ['building', 'الكلية', val(d.faculty)],
+          ['graduation', 'القسم', val(d.specialization) || val(d.department)],
+          ['graduation', 'السنة الدراسية', d.academic_year ? ('السنة ' + val(d.academic_year)) : ''],
         ].filter(x => x[2]);
         let h = '<div class="sec-head">المعلومات الأساسية</div>' + basic.map(x => infoRow(x[0], x[1], x[2])).join('');
         if (academic.length) h += '<div class="sec-head">المعلومات الأكاديمية</div>' + academic.map(x => infoRow(x[0], x[1], x[2])).join('');
-        h += '<button class="btn secondary block mt" id="edit">✎ تعديل معلومات الحساب</button>';
+        h += '<button class="btn secondary block mt" id="edit">' + Icon('edit') + ' تعديل معلومات الحساب</button>';
         h += '<button class="btn ghost block" id="logout2">تسجيل الخروج</button>';
         tabBody.innerHTML = h;
         tabBody.querySelector('#edit').addEventListener('click', () => go('#/edit-profile'));
@@ -1046,15 +1136,15 @@
             '<div class="card"><div class="muted" style="font-size:12px">نقاط مكتسبة</div><div style="font-size:19px;font-weight:800;margin-top:3px;color:var(--accent-2)">' + (t.points_earned || 0) + '</div></div></div>';
           const badges = a.badges || [];
           h += '<div class="sec-head">الشارات</div>';
-          if (badges.length) h += '<div class="grid">' + badges.map(x => '<div class="card"><div class="ico">🏅</div><h3>' + (x.name || x.title || x.label || 'شارة') + '</h3></div>').join('') + '</div>';
-          else h += '<div class="empty"><div class="ico">🏅</div>لا توجد شارات بعد.</div>';
+          if (badges.length) h += '<div class="grid">' + badges.map(x => '<div class="card"><div class="ico" style="color:var(--amber)">' + Icon('award') + '</div><h3>' + (x.name || x.title || x.label || 'شارة') + '</h3></div>').join('') + '</div>';
+          else h += '<div class="empty"><div class="ico">' + Icon('award') + '</div>لا توجد شارات بعد.</div>';
           tabBody.innerHTML = h;
         });
       }
       function renderCerts() {
         withAch(a => {
           const parts = a.participation || [];
-          if (!parts.length) { tabBody.innerHTML = '<div class="empty"><div class="ico">📜</div>لا توجد شهادات/إنجازات بعد.</div>'; return; }
+          if (!parts.length) { tabBody.innerHTML = '<div class="empty"><div class="ico">' + Icon('file') + '</div>لا توجد شهادات/إنجازات بعد.</div>'; return; }
           tabBody.innerHTML = '<div class="sec-head">سجلّ المشاركات</div>' + parts.map(x =>
             '<div class="bk"><div class="when">' + (x.title || x.track_label || 'مشاركة') + '</div><div class="meta">' + [x.track_label, x.date].filter(Boolean).join(' · ') + '</div></div>').join('');
         });
@@ -1120,8 +1210,8 @@
       '<div class="sec-head">وثائق التحقق</div>' +
       '<p class="muted" style="font-size:13px;margin-top:-4px">ارفع صورة وثيقة تُثبت حالتك الأكاديمية (الوجه الأمامي والخلفي).</p>' +
       '<div class="grid" data-field="verification_documents">' +
-      '  <label class="card" style="cursor:pointer;min-height:120px;justify-content:center"><div class="ico" id="fthumb">📷</div><div style="font-size:13px">الوجه الأمامي</div><input type="file" id="docFront" accept="image/*" capture="environment" style="display:none"></label>' +
-      '  <label class="card" style="cursor:pointer;min-height:120px;justify-content:center"><div class="ico" id="bthumb">📷</div><div style="font-size:13px">الوجه الخلفي</div><input type="file" id="docBack" accept="image/*" capture="environment" style="display:none"></label>' +
+      '  <label class="card" style="cursor:pointer;min-height:120px;justify-content:center"><div class="ico" id="fthumb">' + Icon('camera') + '</div><div style="font-size:13px">الوجه الأمامي</div><input type="file" id="docFront" accept="image/*" capture="environment" style="display:none"></label>' +
+      '  <label class="card" style="cursor:pointer;min-height:120px;justify-content:center"><div class="ico" id="bthumb">' + Icon('camera') + '</div><div style="font-size:13px">الوجه الخلفي</div><input type="file" id="docBack" accept="image/*" capture="environment" style="display:none"></label>' +
       '</div><div class="err" data-err="verification_documents" style="color:var(--danger);font-size:12.5px;margin-top:6px;display:none"></div>' +
       '<div class="field" data-field="email"><label>البريد الإلكتروني (اختياري)</label><input class="input" id="email" type="email" dir="ltr" /><div class="err"></div></div>' +
       '<div class="sec-head">الشروط والأحكام</div>' +
@@ -1218,7 +1308,7 @@
       btnLoading(save, true);
       const r = await Api.registerAcademic(fd);
       btnLoading(save, false);
-      if (r.ok) { const me = await Api.me(); if (me.ok && me.data) Api.saveProfile(me.data); toast('تم حفظ بياناتك ✅', 'ok'); go('#/'); return; }
+      if (r.ok) { const me = await Api.me(); if (me.ok && me.data) Api.saveProfile(me.data); toast('تم حفظ بياناتك', 'ok'); go('#/'); return; }
       if (r.errors) {
         showErrors(r.errors);
         const extra = Object.keys(r.errors).filter(k => !node.querySelector('[data-field="' + k.replace(/\.\d+$/, '').replace('[]', '') + '"]'));
@@ -1232,12 +1322,12 @@
 
   /* ---------- تعديل معلومات الحساب ---------- */
   function screenEditProfile() {
-    const node = el('<div class="page"><div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">تعديل معلومات الحساب</h1></div><div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>');
+    const node = el('<div class="page"><div class="appbar"><button class="backx" id="back">' + Icon('back') + '</button><h1 style="font-size:19px">تعديل معلومات الحساب</h1></div><div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>');
     node.querySelector('#back').addEventListener('click', () => go('#/profile'));
     render(node);
     const body = node.querySelector('#body');
     Api.me().then(r => {
-      if (!r.ok || !r.data) { body.innerHTML = ''; body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>تعذّر تحميل البيانات</div>')); return; }
+      if (!r.ok || !r.data) { body.innerHTML = ''; body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>تعذّر تحميل البيانات</div>')); return; }
       const d = r.data, p = d.profile || {};
       const isUni = !!p.university_id || /university/i.test(d.academic_type || '');
       body.innerHTML =
@@ -1279,7 +1369,7 @@
         Object.assign(b, { accepted_terms: true, accepted_general_terms: true, consent: true });
         const rr = await Api.updateProfile(b);
         btnLoading(save, false);
-        if (rr.ok) { const m2 = await Api.me(); if (m2.ok && m2.data) Api.saveProfile(m2.data); toast('تم حفظ التعديلات ✅', 'ok'); go('#/profile'); }
+        if (rr.ok) { const m2 = await Api.me(); if (m2.ok && m2.data) Api.saveProfile(m2.data); toast('تم حفظ التعديلات', 'ok'); go('#/profile'); }
         else { toast(rr.message || (rr.errors && Object.values(rr.errors)[0][0]) || 'تعذّر الحفظ', 'err'); }
       });
     });
@@ -1287,7 +1377,7 @@
 
   /* ---------- تغيير نوع الحساب ---------- */
   function screenTypeChange() {
-    const node = el('<div class="page"><div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">تغيير نوع الحساب</h1></div><div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>');
+    const node = el('<div class="page"><div class="appbar"><button class="backx" id="back">' + Icon('back') + '</button><h1 style="font-size:19px">تغيير نوع الحساب</h1></div><div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>');
     node.querySelector('#back').addEventListener('click', () => go('#/profile'));
     render(node);
     const body = node.querySelector('#body');
@@ -1296,12 +1386,12 @@
       const types = (ct.ok && Array.isArray(ct.data)) ? ct.data : [];
       body.innerHTML = '<p class="sub">نوعك الحالي: <b>' + (d.user_type_label || d.academic_type || '') + '</b></p>';
       if (d.pending_type_change) { body.appendChild(el('<div class="note">لديك طلب تغيير قيد المراجعة من الإدارة.</div>')); }
-      if (!types.length) { body.appendChild(el('<div class="empty"><div class="ico">🔁</div>لا توجد أنواع متاحة للتحويل.</div>')); return; }
+      if (!types.length) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('swap') + '</div>لا توجد أنواع متاحة للتحويل.</div>')); return; }
       body.appendChild(el('<div class="sec-head">اختر النوع الجديد</div>'));
       let selected = null;
       const list = el('<div></div>');
       types.forEach(t => {
-        const c = el('<div class="set-item"><span>' + (t.label || t.value) + (t.required_documents_count ? (' · يتطلّب ' + t.required_documents_count + ' مستند') : '') + '</span><span class="chev">›</span></div>');
+        const c = el('<div class="set-item"><span>' + (t.label || t.value) + (t.required_documents_count ? (' · يتطلّب ' + t.required_documents_count + ' مستند') : '') + '</span><span class="chev">' + Icon('chevron') + '</span></div>');
         c.addEventListener('click', () => { selected = t.value; list.querySelectorAll('.set-item').forEach(x => x.style.borderColor = 'var(--line)'); c.style.borderColor = 'var(--accent)'; });
         list.appendChild(c);
       });
@@ -1314,7 +1404,7 @@
         btnLoading(btn, true);
         const r = await Api.updateProfile({ academic_type: selected, accepted_terms: true, accepted_general_terms: true, consent: true });
         btnLoading(btn, false);
-        if (r.ok) { toast('تم إرسال الطلب ✅', 'ok'); go('#/profile'); }
+        if (r.ok) { toast('تم إرسال الطلب', 'ok'); go('#/profile'); }
         else { toast(r.message || (r.errors && Object.values(r.errors)[0][0]) || 'تعذّر إرسال الطلب', 'err'); }
       });
       body.appendChild(btn);
@@ -1323,7 +1413,7 @@
 
   /* ---------- إضافة/توثيق البريد ---------- */
   function screenAddEmail() {
-    const node = el('<div class="page"><div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">البريد الإلكتروني</h1></div><div class="pagepad" id="body"></div></div>');
+    const node = el('<div class="page"><div class="appbar"><button class="backx" id="back">' + Icon('back') + '</button><h1 style="font-size:19px">البريد الإلكتروني</h1></div><div class="pagepad" id="body"></div></div>');
     node.querySelector('#back').addEventListener('click', () => go('#/profile'));
     render(node);
     const body = node.querySelector('#body');
@@ -1352,7 +1442,7 @@
         const c = body.querySelector('#code').value.trim(); if (!c) { showErrors({ code: ['أدخل الرمز'] }); return; }
         showErrors(null); const btn = body.querySelector('#verify'); btnLoading(btn, true);
         const r = await Api.verifyEmail(c); btnLoading(btn, false);
-        if (r.ok) { const m = await Api.me(); if (m.ok && m.data) Api.saveProfile(m.data); toast('تم توثيق البريد ✅', 'ok'); go('#/profile'); }
+        if (r.ok) { const m = await Api.me(); if (m.ok && m.data) Api.saveProfile(m.data); toast('تم توثيق البريد', 'ok'); go('#/profile'); }
         else if (r.errors) showErrors(r.errors); else toast(r.message || 'الرمز غير صحيح', 'err');
       });
       body.querySelector('#resend').addEventListener('click', async () => { const r = await Api.sendEmailCode(); toast(r.ok ? 'أُعيد الإرسال' : (r.message || 'تعذّر'), r.ok ? 'ok' : 'err'); });
@@ -1364,8 +1454,8 @@
   function screenNotifications() {
     const node = el(
       '<div class="page">' +
-      '<div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">الإشعارات</h1></div>' +
-      '<div class="pagepad"><div class="center" style="margin-bottom:10px"><button class="btn ghost" id="markall" style="min-height:40px">✓ تحديد الكل كمقروء</button></div>' +
+      '<div class="appbar"><button class="backx" id="back">' + Icon('back') + '</button><h1 style="font-size:19px">الإشعارات</h1></div>' +
+      '<div class="pagepad"><div class="center" style="margin-bottom:10px"><button class="btn ghost" id="markall" style="min-height:40px">' + Icon('check') + ' تحديد الكل كمقروء</button></div>' +
       '<div id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div></div>'
     );
     node.querySelector('#back').addEventListener('click', () => history.back());
@@ -1380,8 +1470,8 @@
       Api.notifications().then(r => {
         body.innerHTML = '';
         const list = (r.data && (r.data.notifications || r.data.data || r.data)) || [];
-        if (!r.ok) { body.appendChild(el('<div class="empty"><div class="ico">⚠️</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
-        if (!Array.isArray(list) || !list.length) { body.appendChild(el('<div class="empty"><div class="ico">🔔</div>لا توجد إشعارات.</div>')); return; }
+        if (!r.ok) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
+        if (!Array.isArray(list) || !list.length) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('bell') + '</div>لا توجد إشعارات.</div>')); return; }
         list.forEach(n => {
           const title = n.title || (n.data && n.data.title) || 'إشعار';
           const text = n.body || n.message || n.content || (n.data && n.data.body) || '';
@@ -1402,17 +1492,17 @@
       '<div class="page">' +
       '<div class="appbar center"><h1>الإعدادات</h1></div>' +
       '<div class="pagepad">' +
-      '  <div class="set-item" data-nav="#/profile"><span>👤 ملفي الشخصي</span><span class="chev">›</span></div>' +
-      '  <div class="set-item" data-nav="#/notifications"><span>🔔 الإشعارات</span><span class="chev">›</span></div>' +
-      '  <div class="set-item" data-nav="#/tokens"><span>🕒 سجل منطقة الدراسة</span><span class="chev">›</span></div>' +
-      '  <div class="set-item" data-nav="#/edit-profile"><span>✎ تعديل معلومات الحساب</span><span class="chev">›</span></div>' +
-      '  <div class="set-item" data-nav="#/type-change"><span>🔁 تغيير نوع الحساب</span><span class="chev">›</span></div>' +
-      '  <div class="set-item" data-nav="#/about"><span>ℹ️ عن التطبيق والمركز</span><span class="chev">›</span></div>' +
-      '  <div class="set-item" data-nav="#/terms"><span>📄 الشروط والخصوصية</span><span class="chev">›</span></div>' +
-      '  <a class="set-item" href="android.html" target="_blank"><span>🤖 تطبيق الأندرويد</span><span class="chev">›</span></a>' +
-      '  <div class="set-item" data-nav="#/install"><span>📲 تثبيت التطبيق على الجهاز</span><span class="chev">›</span></div>' +
-      '  <div class="set-item" id="logout"><span>🚪 تسجيل الخروج</span><span class="chev">›</span></div>' +
-      '  <div class="set-item danger" id="del"><span>🗑️ حذف الحساب</span><span class="chev">›</span></div>' +
+      setRow('#/profile', 'user', 'ملفي الشخصي') +
+      setRow('#/notifications', 'bell', 'الإشعارات') +
+      setRow('#/tokens', 'clock', 'سجل منطقة الدراسة') +
+      setRow('#/edit-profile', 'edit', 'تعديل معلومات الحساب') +
+      setRow('#/type-change', 'swap', 'تغيير نوع الحساب') +
+      setRow('#/about', 'info', 'عن التطبيق والمركز') +
+      setRow('#/terms', 'file', 'الشروط والخصوصية') +
+      '  <a class="set-item" href="android.html" target="_blank"><span class="si"><span class="si-ic">' + Icon('android') + '</span>تطبيق الأندرويد</span><span class="chev">' + Icon('chevron') + '</span></a>' +
+      setRow('#/install', 'share', 'تثبيت التطبيق على الجهاز') +
+      '  <div class="set-item" id="logout"><span class="si"><span class="si-ic">' + Icon('logout') + '</span>تسجيل الخروج</span><span class="chev">' + Icon('chevron') + '</span></div>' +
+      '  <div class="set-item danger" id="del"><span class="si"><span class="si-ic">' + Icon('trash') + '</span><span class="si-t">حذف الحساب</span></span><span class="chev">' + Icon('chevron') + '</span></div>' +
       '  <div class="ver-line">دومينز ويب — الإصدار 1.0</div>' +
       '</div></div>'
     );
@@ -1421,10 +1511,10 @@
     const del = node.querySelector('#del');
     let armed = false;
     del.addEventListener('click', async () => {
-      if (!armed) { armed = true; del.querySelector('span').textContent = '⚠️ اضغط للتأكيد — حذف نهائي'; setTimeout(() => { armed = false; const s = del.querySelector('span'); if (s) s.textContent = '🗑️ حذف الحساب'; }, 4000); return; }
+      if (!armed) { armed = true; del.querySelector('.si-t').textContent = 'اضغط للتأكيد — حذف نهائي'; setTimeout(() => { armed = false; const s = del.querySelector('.si-t'); if (s) s.textContent = 'حذف الحساب'; }, 4000); return; }
       const r = await Api.deleteAccount();
       if (r.ok) { Api.clearTokens(); toast('تم حذف الحساب', 'ok'); go('#/login'); }
-      else { toast(r.message || 'تعذّر حذف الحساب', 'err'); armed = false; del.querySelector('span').textContent = '🗑️ حذف الحساب'; }
+      else { toast(r.message || 'تعذّر حذف الحساب', 'err'); armed = false; del.querySelector('.si-t').textContent = 'حذف الحساب'; }
     });
     render(node);
     app.appendChild(bottomNav('settings'));
@@ -1435,7 +1525,7 @@
   function looksHtml(s) { return /<[a-z][\s\S]*>/i.test(String(s || '')); }
   function screenStaticPage(title, build) {
     const node = el(
-      '<div class="page"><div class="appbar"><button class="backx" id="back">→</button><h1 style="font-size:19px">' + title + '</h1></div>' +
+      '<div class="page"><div class="appbar"><button class="backx" id="back">' + Icon('back') + '</button><h1 style="font-size:19px">' + title + '</h1></div>' +
       '<div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>'
     );
     node.querySelector('#back').addEventListener('click', () => history.back());
@@ -1444,15 +1534,15 @@
     const body = node.querySelector('#body');
     Api.settings().then(r => {
       body.innerHTML = '';
-      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">📄</div>لا يوجد محتوى متاح حاليًا.</div>')); return; }
+      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('file') + '</div>لا يوجد محتوى متاح حاليًا.</div>')); return; }
       const sections = build(r.data) || [];
       const has = sections.some(s => s && (s.html || s.text || s.rows));
-      if (!has) { body.appendChild(el('<div class="empty"><div class="ico">📄</div>لا يوجد محتوى متاح حاليًا.</div>')); return; }
+      if (!has) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('file') + '</div>لا يوجد محتوى متاح حاليًا.</div>')); return; }
       sections.forEach(s => {
         if (!s || (!s.html && !s.text && !s.rows)) return;
         if (s.label) body.appendChild(el('<div class="sec-head">' + s.label + '</div>'));
         if (s.rows) {
-          s.rows.filter(x => x[2]).forEach(x => body.appendChild(el('<div class="info-row"><span class="ic">' + x[0] + '</span><div><div class="k">' + x[1] + '</div><div class="v" dir="auto">' + esc(x[2]) + '</div></div></div>')));
+          s.rows.filter(x => x[2]).forEach(x => body.appendChild(el('<div class="info-row"><span class="ic">' + (Icon.has(x[0]) ? Icon(x[0]) : x[0]) + '</span><div><div class="k">' + x[1] + '</div><div class="v" dir="auto">' + esc(x[2]) + '</div></div></div>')));
         } else if (s.html && looksHtml(s.content)) {
           const box = el('<div class="richtext"></div>');
           box.innerHTML = s.content; // محتوى موثوق من لوحة الإدارة
@@ -1470,11 +1560,11 @@
       const A = d.application || {}, O = d.organization || {};
       return [
         A.description ? { label: 'عن التطبيق', text: A.description } : null,
-        (A.version || A.developed_by) ? { rows: [['🔖', 'الإصدار', A.version], ['👨‍💻', 'تطوير', A.developed_by]] } : null,
+        (A.version || A.developed_by) ? { rows: [['info', 'الإصدار', A.version], ['user', 'تطوير', A.developed_by]] } : null,
         O.description ? { label: 'عن المركز — ' + (O.name || ''), html: true, content: O.description } : null,
         O.mission ? { label: 'الرسالة', text: O.mission } : null,
         O.vision ? { label: 'الرؤية', text: O.vision } : null,
-        { label: 'معلومات التواصل', rows: [['📍', 'العنوان', O.address], ['✉️', 'البريد', O.contact_email], ['📞', 'الهاتف', O.contact_phone]] },
+        { label: 'معلومات التواصل', rows: [['pin', 'العنوان', O.address], ['mail', 'البريد', O.contact_email], ['phone', 'الهاتف', O.contact_phone]] },
       ];
     });
   }
@@ -1509,6 +1599,7 @@
       case '#/tokens': authed ? screenTokens() : screenLogin(); break;
       case '#/qr': screenQr(); break;
       case '#/profile': screenProfile(); break;
+      case '#/welcome': authed ? screenWelcome() : screenLogin(); break;
       case '#/complete-profile': authed ? screenCompleteProfile() : screenLogin(); break;
       case '#/edit-profile': authed ? screenEditProfile() : screenLogin(); break;
       case '#/add-email': authed ? screenAddEmail() : screenLogin(); break;

@@ -19,6 +19,53 @@
   color-scheme: dark;
 }
 
+/* أيقونات SVG */
+.svgic { width: 1.3em; height: 1.3em; display: inline-block; vertical-align: -0.22em; flex: 0 0 auto; }
+.svgic.lg { width: 26px; height: 26px; }
+.svgic.xl { width: 34px; height: 34px; }
+.svgic.xxl { width: 54px; height: 54px; stroke-width: 1.6; }
+/* أحجام الأيقونات داخل الحاويات */
+.empty .ico .svgic { width: 48px; height: 48px; stroke-width: 1.6; }
+.card .ico .svgic { width: 30px; height: 30px; }
+.qa .card .ico .svgic { width: 27px; height: 27px; }
+.navitem .ic .svgic { width: 24px; height: 24px; }
+.info-row .ic .svgic { width: 20px; height: 20px; }
+.inwrap .ic .svgic { width: 20px; height: 20px; }
+.sz-banner .ico .svgic { width: 30px; height: 30px; stroke-width: 1.7; }
+.log-row .lic .svgic { width: 21px; height: 21px; }
+.chev .svgic { width: 18px; height: 18px; }
+.set-item .chev .svgic { color: var(--muted); }
+.link .svgic { width: 15px; height: 15px; vertical-align: -0.15em; }
+/* بند قائمة موحّد: أيقونة + نص */
+.si { display: inline-flex; align-items: center; gap: 11px; min-width: 0; }
+.si-ic { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 10px; background: var(--surface-2); color: var(--accent-2); flex: 0 0 auto; }
+.si-ic .svgic { width: 19px; height: 19px; }
+.set-item.danger .si-ic { background: rgba(255,107,107,.12); color: var(--danger); }
+/* شارة ترحيب دائرية */
+.wave-badge { width: 76px; height: 76px; border-radius: 50%; margin: 0 auto; display: flex; align-items: center; justify-content: center; background: var(--grad); color: #fff; box-shadow: 0 12px 30px rgba(108,92,231,.4); }
+.wave-badge .svgic { width: 38px; height: 38px; }
+/* أيقونات داخل الأزرار والعناصر النصّية */
+.btn .svgic { vertical-align: -0.2em; width: 1.2em; height: 1.2em; }
+.hall h3 .svgic { color: var(--accent-2); }
+.note.center, .note[style*="center"] { text-align: center; }
+.note .svgic { vertical-align: -0.2em; color: var(--accent-2); }
+.chip-badge .svgic { width: 15px; height: 15px; vertical-align: -0.15em; }
+.qr-window .svgic { vertical-align: -0.2em; }
+.sz-banner .ico .svgic { color: var(--accent-2); }
+/* بطاقة النشاط */
+.act-meta .mi { display: inline-flex; }
+.act-meta .mi .svgic { width: 15px; height: 15px; color: var(--muted); }
+.type-pill .svgic { width: 14px; height: 14px; vertical-align: -0.18em; }
+.act-banner .ph .svgic { color: #fff; opacity: .92; }
+.chipline .ch { display: inline-flex; align-items: center; gap: 6px; }
+.chipline .ch .svgic { width: 15px; height: 15px; color: var(--accent-2); }
+.detail-hero .ph .svgic { color: #fff; }
+/* تلميح التثبيت */
+.install-hint > .svgic { width: 20px; height: 20px; flex: 0 0 auto; }
+.install-hint span { flex: 1; }
+/* خطوات التثبيت: شارة الرقم */
+.install-hint button .svgic { width: 14px; height: 14px; }
+
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; padding: 0; }
 body {
@@ -221,6 +268,22 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .sz-slot-time { font-size: 15px; font-weight: 800; }
 .sz-slot-meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
 .sz-slot-cost { font-size: 12.5px; font-weight: 700; color: var(--accent-2); flex: 0 0 auto; }
+
+/* شاشات الترحيب (onboarding) */
+.welcome { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; padding: 0 22px; }
+.wl-top { display: flex; justify-content: flex-start; padding: 14px 0 0; min-height: 44px; }
+.wl-skip { background: none; border: none; color: var(--muted); font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; padding: 6px 10px; }
+.wl-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.wl-illus { width: 100%; max-width: 300px; margin-bottom: 26px; }
+.wl-illus svg { width: 100%; height: auto; display: block; }
+.wl-illus.in { animation: wlIn .45s ease both; }
+@keyframes wlIn { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+.wl-title { font-size: 25px; font-weight: 800; margin: 0 0 12px; }
+.wl-text { color: var(--muted); font-size: 15px; line-height: 1.85; margin: 0; max-width: 320px; }
+.wl-foot { padding: 18px 0 30px; }
+.wl-dots { display: flex; justify-content: center; gap: 8px; margin-bottom: 18px; }
+.wl-dot { width: 8px; height: 8px; border-radius: 20px; background: var(--surface-2); transition: all .3s; }
+.wl-dot.on { width: 26px; background: var(--accent); }
 
 /* شريط تلميح تثبيت iOS */
 .install-hint { position: fixed; left: 12px; right: 12px; bottom: 84px; z-index: 60; background: var(--grad); color: #fff; border-radius: 14px; padding: 12px 14px; font-size: 13px; font-weight: 600; line-height: 1.6; box-shadow: 0 10px 30px rgba(108,92,231,.4); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
