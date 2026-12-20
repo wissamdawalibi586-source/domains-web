@@ -204,11 +204,7 @@
     complaints: () => request('settings/complaints/sent', { auth: true }).then(r => r.ok ? r : request('settings/complaints', { auth: true })).then(r => r.ok ? r : request('complaints', { auth: true })),
     newComplaint: (body) => request('settings/complaints/new', { method: 'POST', auth: true, body }).then(r => (r.status && r.status !== 404) ? r : request('new-complaint', { method: 'POST', auth: true, body })),
     complaintTypes: () => request('settings/complaints/types', { auth: true }).then(r => r.ok ? r : request('complaint-types', { auth: true })),
-    // ---------- الميزة 6: تقييم المدرّب ----------
-    trainerEvaluations: () => request('trainer-evaluations', { auth: true }).then(r => r.ok ? r : request('trainer-evaluation', { auth: true })),
-    trainerEvalDetails: (id) => request('trainer-evaluations/' + id, { auth: true }),
-    submitTrainerEval: (id, body) => request('trainer-evaluations/' + id, { method: 'POST', auth: true, body }),
-    // ---------- الميزة 6: الأخبار ----------
+    // ---------- الأخبار ----------
     news: () => request('news', { auth: true }).then(r => r.ok ? r : request('project-news', { auth: true })),
     newsDetails: (id) => request('news/' + id, { auth: true }).then(r => r.ok ? r : request('news-details?id=' + encodeURIComponent(id), { auth: true })),
 

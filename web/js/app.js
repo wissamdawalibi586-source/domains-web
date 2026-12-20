@@ -174,13 +174,32 @@
     const code = node.querySelector('#code');
     const verify = node.querySelector('#verify');
     const resend = node.querySelector('#resend');
-    const cd = node.querySelector('#cd');
 
-    let left = 30;
-    const timer = setInterval(() => {
-      left--; if (cd) cd.textContent = left;
-      if (left <= 0) { clearInterval(timer); resend.disabled = false; resend.textContent = 'إعادة إرسال الرمز'; }
-    }, 1000);
+    // عدّاد قابل لإعادة التشغيل (يصلح تجمّد العدّاد بعد إعادة الإرسال)
+    let timer = null;
+    function startCountdown(sec) {
+      clearInterval(timer);
+      let left = sec;
+      resend.disabled = true;
+      resend.innerHTML = 'يرجى الانتظار <span id="cd">' + left + '</span> ثانية قبل إعادة الطلب';
+      timer = setInterval(() => {
+        left--;
+        const cd = resend.querySelector('#cd'); if (cd) cd.textContent = left;
+        if (left <= 0) { clearInterval(timer); resend.disabled = false; resend.textContent = 'إعادة إرسال الرمز'; }
+      }, 1000);
+    }
+    startCountdown(30);
+
+    // قراءة رمز الـ SMS تلقائيًّا (WebOTP — أندرويد/كروم)
+    let otpAbort = null;
+    if ('OTPCredential' in window && channel === 'phone') {
+      try {
+        otpAbort = new AbortController();
+        navigator.credentials.get({ otp: { transport: ['sms'] }, signal: otpAbort.signal })
+          .then(otp => { if (otp && otp.code) { code.value = otp.code; doVerify(); } })
+          .catch(() => {});
+      } catch (e) {}
+    }
 
     async function doVerify() {
       const c = code.value.trim();
@@ -213,12 +232,11 @@
 
     resend.addEventListener('click', async () => {
       if (resend.disabled) return;
-      resend.disabled = true;
+      startCountdown(30);
       const r = await Api.resendCode(phone, channel);
-      if (r.ok) { toast('أُعيد إرسال الرمز', 'ok'); } else { toast(r.message || 'تعذّرت إعادة الإرسال', 'err'); }
-      left = 30; cd && (resend.innerHTML = 'إعادة الإرسال خلال <span id="cd">30</span> ثانية');
+      if (r.ok) { toast('أُعيد إرسال الرمز', 'ok'); } else { toast(r.message || 'تعذّرت إعادة الإرسال', 'err'); clearInterval(timer); resend.disabled = false; resend.textContent = 'إعادة إرسال الرمز'; }
     });
-    node.querySelector('#change').addEventListener('click', () => { clearInterval(timer); go('#/login'); });
+    node.querySelector('#change').addEventListener('click', () => { clearInterval(timer); if (otpAbort) try { otpAbort.abort(); } catch (e) {} go('#/login'); });
     render(node);
     setTimeout(() => code.focus(), 100);
   }
@@ -506,8 +524,7 @@
       '<div class="appbar center"><h1>مشاركاتي</h1></div>' +
       '<div class="pagepad">' +
       '  <div class="set-item" id="goEnroll"><span class="si"><span class="si-ic">' + Icon('list') + '</span>أنشطتي وتسجيلاتي (الفعاليات والتدريبات)</span><span class="chev">' + Icon('chevron') + '</span></div>' +
-      '  <div class="set-item" id="goScan"><span class="si"><span class="si-ic">' + Icon('scan') + '</span>مسح حضور نشاط</span><span class="chev">' + Icon('chevron') + '</span></div>' +
-      '  <div class="set-item" id="goEval" style="margin-bottom:14px"><span class="si"><span class="si-ic">' + Icon('star') + '</span>تقييم المدرّبين</span><span class="chev">' + Icon('chevron') + '</span></div>' +
+      '  <div class="set-item" id="goScan" style="margin-bottom:14px"><span class="si"><span class="si-ic">' + Icon('scan') + '</span>مسح حضور تدريب</span><span class="chev">' + Icon('chevron') + '</span></div>' +
       '  <div class="tabs"><button class="on" data-t="study">حجز الدراسة</button><button data-t="sessions">جلساتي</button><button data-t="trainings">تدريباتي</button></div>' +
       '  <div id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div>' +
       '</div></div>'
@@ -516,7 +533,6 @@
     app.appendChild(bottomNav('bookings'));
     node.querySelector('#goEnroll').addEventListener('click', () => go('#/enrollments'));
     node.querySelector('#goScan').addEventListener('click', () => go('#/attendance'));
-    node.querySelector('#goEval').addEventListener('click', () => go('#/trainer-eval'));
     const body = node.querySelector('#body');
     const tabs = node.querySelectorAll('.tabs button');
     tabs.forEach(b => b.addEventListener('click', () => { tabs.forEach(x => x.classList.toggle('on', x === b)); loadTab(b.dataset.t); }));
@@ -931,64 +947,6 @@
       btnLoading(ok, false);
       if (r.ok) { closeModal(); toast('تم إرسال شكواك، شكرًا لك', 'ok'); if (reload) reload(); return; }
       err.textContent = r.message || (r.errors && Object.values(r.errors)[0][0]) || 'تعذّر الإرسال.'; err.style.display = 'block';
-    });
-  }
-
-  /* ---------- الميزة 6: تقييم المدرّب ---------- */
-  function screenTrainerEval() {
-    const node = el('<div class="page"><div class="appbar"><button class="backx" id="back">' + Icon('back') + '</button><h1 style="font-size:19px">تقييم المدرّبين</h1></div><div class="pagepad" id="body"><div class="loading-full" style="padding:30px 0"><div class="spin"></div></div></div></div>');
-    node.querySelector('#back').addEventListener('click', () => history.back());
-    render(node); app.appendChild(bottomNav('bookings'));
-    const body = node.querySelector('#body');
-    Api.trainerEvaluations().then(r => {
-      body.innerHTML = '';
-      const list = optArr(r);
-      if (!r.ok && !list.length) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('star') + '</div>' + (r.message || 'تعذّر تحميل التقييمات') + '</div>')); return; }
-      if (!list.length) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('star') + '</div>لا توجد تقييمات مطلوبة حاليًا.<br>تظهر هنا بعد حضورك تدريبًا.</div>')); return; }
-      body.appendChild(el('<div class="sec-head">بانتظار تقييمك</div>'));
-      list.forEach(ev => {
-        const title = ev.activity_title || ev.training_title || (ev.activity && ev.activity.title) || ev.title || 'تدريب';
-        const trainer = ev.trainer_name || ev.trainer || ev.facilitator || '';
-        const done = ev.is_evaluated || ev.evaluated || ev.status === 'done';
-        const card = el('<div class="bk"><div class="when">' + esc(title) + '</div>' + (trainer ? '<div class="meta">' + Icon('user') + ' ' + esc(trainer) + '</div>' : '') + '</div>');
-        if (!done && ev.id != null) { const b = el('<button class="btn secondary" style="min-height:40px;margin-top:8px">' + Icon('star') + ' قيّم الآن</button>'); b.addEventListener('click', () => trainerEvalForm(ev)); card.appendChild(b); }
-        else card.appendChild(el('<div style="margin-top:8px">' + statusBadge('var(--ok)', 'تم التقييم') + '</div>'));
-        body.appendChild(card);
-      });
-    });
-  }
-  function trainerEvalForm(ev) {
-    const title = ev.activity_title || ev.training_title || ev.title || 'تدريب';
-    const w = modal('تقييم: ' + title, '<div id="evbody" class="muted">جارِ التحميل…</div>');
-    const foot = w.querySelector('.modal-f'); foot.style.display = 'flex'; foot.style.gap = '10px';
-    foot.innerHTML = '<button class="btn secondary" id="evx" style="flex:1">إلغاء</button><button class="btn" id="evok" style="flex:1">إرسال التقييم</button>';
-    w.querySelector('#evx').addEventListener('click', closeModal);
-    const bodyEl = w.querySelector('#evbody');
-    const answers = {};
-    function stars(key, label) {
-      const row = el('<div style="margin-bottom:14px"><div style="font-weight:600;margin-bottom:6px;font-size:14px">' + esc(label) + '</div><div class="stars" data-k="' + key + '"></div></div>');
-      const sc = row.querySelector('.stars');
-      for (let n = 1; n <= 5; n++) { const s = el('<button class="starbtn" data-n="' + n + '">' + Icon('star') + '</button>'); s.addEventListener('click', () => { answers[key] = n; sc.querySelectorAll('.starbtn').forEach(x => x.classList.toggle('on', +x.dataset.n <= n)); }); sc.appendChild(s); }
-      return row;
-    }
-    Api.trainerEvalDetails(ev.id).then(r => {
-      bodyEl.innerHTML = '';
-      const d = (r.ok && r.data) || {};
-      const qs = d.questions || d.criteria || [];
-      if (Array.isArray(qs) && qs.length) qs.forEach((q, i) => bodyEl.appendChild(stars('q' + (q.id != null ? q.id : i), q.text || q.label || q.title || ('السؤال ' + (i + 1)))));
-      else bodyEl.appendChild(stars('overall', 'تقييمك العام للمدرّب'));
-      const cmt = el('<div class="field"><label>ملاحظات (اختياري)</label><textarea class="input" id="evcmt" rows="3" style="resize:vertical"></textarea></div>'); bodyEl.appendChild(cmt);
-      w.querySelector('#evok').addEventListener('click', async () => {
-        const keys = Object.keys(answers);
-        if (!keys.length) { toast('اختر تقييمًا بالنجوم', 'err'); return; }
-        const ok = w.querySelector('#evok'); btnLoading(ok, true);
-        const payload = { ratings: answers, comment: bodyEl.querySelector('#evcmt').value.trim() };
-        if (answers.overall != null) payload.rating = answers.overall;
-        const rr = await Api.submitTrainerEval(ev.id, payload);
-        btnLoading(ok, false);
-        if (rr.ok) { closeModal(); toast('شكرًا! تم إرسال تقييمك', 'ok'); screenTrainerEval(); return; }
-        toast(rr.message || 'تعذّر إرسال التقييم', 'err');
-      });
     });
   }
 
@@ -1427,8 +1385,8 @@
       '<div class="sec-head">وثائق التحقق</div>' +
       '<p class="muted" style="font-size:13px;margin-top:-4px">ارفع صورة وثيقة تُثبت حالتك الأكاديمية (الوجه الأمامي والخلفي).</p>' +
       '<div class="grid" data-field="verification_documents">' +
-      '  <label class="card" style="cursor:pointer;min-height:120px;justify-content:center"><div class="ico" id="fthumb">' + Icon('camera') + '</div><div style="font-size:13px">الوجه الأمامي</div><input type="file" id="docFront" accept="image/*" capture="environment" style="display:none"></label>' +
-      '  <label class="card" style="cursor:pointer;min-height:120px;justify-content:center"><div class="ico" id="bthumb">' + Icon('camera') + '</div><div style="font-size:13px">الوجه الخلفي</div><input type="file" id="docBack" accept="image/*" capture="environment" style="display:none"></label>' +
+      '  <label class="card" style="cursor:pointer;min-height:120px;justify-content:center"><div class="ico" id="fthumb">' + Icon('camera') + '</div><div style="font-size:13px">الوجه الأمامي</div><input type="file" id="docFront" accept="image/*" style="display:none"></label>' +
+      '  <label class="card" style="cursor:pointer;min-height:120px;justify-content:center"><div class="ico" id="bthumb">' + Icon('camera') + '</div><div style="font-size:13px">الوجه الخلفي</div><input type="file" id="docBack" accept="image/*" style="display:none"></label>' +
       '</div><div class="err" data-err="verification_documents" style="color:var(--danger);font-size:12.5px;margin-top:6px;display:none"></div>' +
       '<div class="field" data-field="email"><label>البريد الإلكتروني (اختياري)</label><input class="input" id="email" type="email" dir="ltr" /><div class="err"></div></div>' +
       '<div class="sec-head">الشروط والأحكام</div>' +
@@ -1824,7 +1782,6 @@
       case '#/enrollments': authed ? screenEnrollments() : screenLogin(); break;
       case '#/attendance': authed ? screenAttendance() : screenLogin(); break;
       case '#/complaints': authed ? screenComplaints() : screenLogin(); break;
-      case '#/trainer-eval': authed ? screenTrainerEval() : screenLogin(); break;
       case '#/news': authed ? screenNews() : screenLogin(); break;
       case '#/bookings': screenBookings(); break;
       case '#/tokens': authed ? screenTokens() : screenLogin(); break;
