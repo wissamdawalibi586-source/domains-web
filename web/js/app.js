@@ -387,10 +387,14 @@
       Api.szTimeline(state.date).then(r => {
         if (!r.ok) {
           bodyEl.innerHTML = '';
-          if (r.status === 403 || /مراجعة|review|FORBIDDEN|تفعيل|غير مفعّل|not.*activ/i.test((r.message || '') + (r.errorCode || ''))) {
-            bodyEl.appendChild(el('<div class="empty"><div class="ico">' + Icon('hourglass') + '</div>حسابك قيد المراجعة.<br>سيُفعَّل من إدارة المركز قريبًا، وبعدها يمكنك الحجز.</div>')); return;
-          }
-          if (needsTerms(r)) { bodyEl.appendChild(el('<div class="empty"><div class="ico">' + Icon('file') + '</div>يلزم الموافقة على الشروط أولاً.</div>')); termsFlow(() => { Api.szTokens().then(t => { if (t.ok && t.data && t.data.stats) balEl.textContent = t.data.stats.current_balance_tokens; }); loadTimeline(); }); return; }
+          const txt = (r.message || '') + ' ' + (r.errorCode || '');
+          // 1) يلزم الموافقة على الشروط (يُفحَص أولًا — قد يأتي بـ403)
+          if (needsTerms(r)) { bodyEl.appendChild(el('<div class="empty"><div class="ico">' + Icon('file') + '</div>يلزم الموافقة على شروط منطقة الدراسة للمتابعة.</div>')); termsFlow(() => { Api.szTokens().then(t => { if (t.ok && t.data && t.data.stats) balEl.textContent = t.data.stats.current_balance_tokens; }); loadTimeline(); }); return; }
+          // 2) نوع الحساب غير مؤهّل
+          if (/لنوع حسابك|BOOKING_NOT_ALLOWED/i.test(txt)) { bodyEl.appendChild(el('<div class="empty"><div class="ico">' + Icon('ban') + '</div>حجز منطقة الدراسة غير متاح لنوع حسابك حاليًا.<br><span style="font-size:12.5px;opacity:.85">للاستفسار راجع إدارة المركز.</span></div>')); return; }
+          // 3) قيد المراجعة / التفعيل
+          if (r.status === 403 || /مراجعة|review|تفعيل|غير مفعّل|not.*activ/i.test(txt)) { bodyEl.appendChild(el('<div class="empty"><div class="ico">' + Icon('hourglass') + '</div>حسابك قيد المراجعة.<br>سيُفعَّل من إدارة المركز قريبًا، وبعدها يمكنك الحجز.</div>')); return; }
+          // 4) خطأ عام
           const msg = (r.errors && r.errors.date && r.errors.date[0]) || r.message || 'تعذّر تحميل الأوقات';
           bodyEl.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + msg + '</div>')); return;
         }
