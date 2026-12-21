@@ -12,10 +12,11 @@ services:
         name: Referrer-Policy
         value: no-referrer
     routes:
-      # روابط قصيرة لتنزيل تطبيق الأندرويد
+      # روابط قصيرة لتنزيل تطبيق الأندرويد — تحوّل إلى Google Drive
+      # (نُقل الـAPK من الموقع إلى Drive لتفادي استنزاف باقة البيانات)
       - type: redirect
         source: /apk
-        destination: /download/domains.apk
+        destination: https://drive.usercontent.google.com/download?id=1-ukRLKH7159fLYdH_qOAES__1FIXB6-S&export=download&confirm=t
       - type: redirect
         source: /android-app
-        destination: /download/domains.apk
+        destination: https://drive.usercontent.google.com/download?id=1-ukRLKH7159fLYdH_qOAES__1FIXB6-S&export=download&confirm=t
