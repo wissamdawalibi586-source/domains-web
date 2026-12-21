@@ -179,10 +179,22 @@
       const body = {};
       Object.keys(d).forEach(k => { if (d[k] === null || typeof d[k] !== 'object') body[k] = d[k]; });
       ['id', 'user_code', 'avatar', 'full_name', 'gender_label', 'user_type_label', 'marital_status_label',
-        'nationality', 'created_at', 'updated_at', 'terms_accepted_at', 'study_zone_terms_accepted_at',
+        'nationality', 'created_at', 'updated_at',
         'longitude', 'latitude', 'is_active', 'status', 'points'].forEach(k => delete body[k]);
-      Object.assign(body, { accepted_terms: true, agree_terms: true, terms_accepted: true, accepted_general_terms: true, consent: true });
-      return request('profile/academic', { method: 'PUT', auth: true, body });
+      // التطبيق الأصلي يسجّل القبول بضبط الحقلين بتاريخ اليوم (يظهران على الخادم بلا ساعة)
+      const x = new Date(); const p2 = n => String(n).padStart(2, '0');
+      const today = x.getFullYear() + '-' + p2(x.getMonth() + 1) + '-' + p2(x.getDate());
+      Object.assign(body, {
+        terms_accepted_at: today, study_zone_terms_accepted_at: today,
+        accepted_terms: true, agree_terms: true, terms_accepted: true, accepted_general_terms: true, consent: true,
+      });
+      const r = await request('profile/academic', { method: 'PUT', auth: true, body });
+      if (!r.ok) return r;
+      // تحقّق فعلي: هل سجّل الخادم القبول؟
+      const after = await request('profile/academic', { auth: true });
+      const a = (after.ok && after.data) || {};
+      r.termsRecorded = !!(a.terms_accepted_at && a.study_zone_terms_accepted_at);
+      return r;
     },
 
     /* ---------- الفعاليات والأنشطة ---------- */

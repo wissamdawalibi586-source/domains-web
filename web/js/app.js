@@ -51,6 +51,7 @@
   }
 
   /* تدفّق الموافقة على الشروط ثم تنفيذ إجراء */
+  let termsRejected = false; // صار true إن لم يسجّل الخادم القبول، فنعرض رسالة بدل إعادة فتح النافذة
   function termsFlow(onAccepted) {
     const w = modal('الشروط والأحكام', '<div id="termsBody" class="muted" style="max-height:46vh;overflow:auto;white-space:pre-wrap;line-height:1.9;font-size:13.5px">جارِ تحميل الشروط…</div>');
     const foot = w.querySelector('.modal-f');
@@ -69,7 +70,13 @@
       const ok = w.querySelector('#tOk'); btnLoading(ok, true);
       const r = await Api.acceptTerms();
       btnLoading(ok, false);
-      if (r.ok) { closeModal(); toast('تمت الموافقة على الشروط', 'ok'); onAccepted(); }
+      if (r.ok && r.termsRecorded) { termsRejected = false; closeModal(); toast('تمت الموافقة على الشروط', 'ok'); onAccepted(); }
+      else if (r.ok) {
+        // الخادم ردّ بنجاح لكنه لم يسجّل القبول: لا نعيد فتح النافذة (منع الحلقة)
+        termsRejected = true; closeModal();
+        toast('تعذّر تسجيل الموافقة من الويب. اقبل الشروط مرّة من تطبيق الأندرويد أو راجع إدارة المركز.', 'err');
+        onAccepted();
+      }
       else { toast(r.message || 'تعذّر تسجيل الموافقة', 'err'); }
     });
   }
@@ -389,6 +396,7 @@
           bodyEl.innerHTML = '';
           const txt = (r.message || '') + ' ' + (r.errorCode || '');
           // 1) يلزم الموافقة على الشروط (يُفحَص أولًا — قد يأتي بـ403)
+          if (needsTerms(r) && termsRejected) { bodyEl.appendChild(el('<div class="empty"><div class="ico">' + Icon('file') + '</div>لم يتمكّن الويب من تسجيل موافقتك على الشروط.<br><span style="font-size:12.5px;opacity:.85">اقبل الشروط مرّة واحدة من تطبيق الأندرويد، أو راجع إدارة المركز.</span></div>')); return; }
           if (needsTerms(r)) { bodyEl.appendChild(el('<div class="empty"><div class="ico">' + Icon('file') + '</div>يلزم الموافقة على شروط منطقة الدراسة للمتابعة.</div>')); termsFlow(() => { Api.szTokens().then(t => { if (t.ok && t.data && t.data.stats) balEl.textContent = t.data.stats.current_balance_tokens; }); loadTimeline(); }); return; }
           // 2) نوع الحساب غير مؤهّل
           if (/لنوع حسابك|BOOKING_NOT_ALLOWED/i.test(txt)) { bodyEl.appendChild(el('<div class="empty"><div class="ico">' + Icon('ban') + '</div>حجز منطقة الدراسة غير متاح لنوع حسابك حاليًا.<br><span style="font-size:12.5px;opacity:.85">للاستفسار راجع إدارة المركز.</span></div>')); return; }
@@ -409,7 +417,8 @@
       slots.forEach(s => {
         const color = s.status_color || '#9CA3AF';
         const seats = (s.available_seats != null) ? (s.available_seats + ' مقعد متاح') : '';
-        const meta = [s.status_label, seats].filter(Boolean).join(' · ');
+        const SZ_STATUS_AR = { available: 'متاحة', moderate: 'متوسطة الازدحام', crowded: 'شبه ممتلئة', booked: 'محجوزة بالكامل', unavailable: 'غير متاحة' };
+        const meta = [SZ_STATUS_AR[s.status] || s.status_label, seats].filter(Boolean).join(' · ');
         const row = el('<div class="sz-slot' + (s.is_past ? ' past' : '') + '">' +
           '<span class="dot" style="background:' + color + '"></span>' +
           '<div class="sz-slot-main"><div class="sz-slot-time" dir="ltr">' + esc(s.starts_at_short || '') + ' — ' + esc(s.ends_at_short || '') + '</div>' +
@@ -1480,14 +1489,20 @@
         if (ctl) add(key, ctl.value.trim ? ctl.value.trim() : ctl.value);
       });
       fd.set('is_working', isWorking);
-      // الموافقة على الشروط عند التسجيل
+      // الموافقة على الشروط عند التسجيل — الحقلان المؤكَّدان (تاريخ اليوم) كما يفعل التطبيق الأصلي
+      const td = fmtDate(new Date());
+      fd.set('terms_accepted_at', td); fd.set('study_zone_terms_accepted_at', td);
       fd.set('accepted_terms', '1'); fd.set('agree_terms', '1'); fd.set('terms_accepted', '1');
       if (frontFile) fd.append('verification_documents[]', frontFile);
       if (backFile) fd.append('verification_documents[]', backFile);
       btnLoading(save, true);
       const r = await Api.registerAcademic(fd);
       btnLoading(save, false);
-      if (r.ok) { const me = await Api.me(); if (me.ok && me.data) Api.saveProfile(me.data); toast('تم حفظ بياناتك', 'ok'); go('#/'); return; }
+      if (r.ok) {
+        // تأكيد تسجيل القبول بالطريقة المؤكَّدة (تحديث الملف بتاريخ اليوم) — حتى يعمل الحجز فور التفعيل من المنصّة
+        try { await Api.acceptTerms(); } catch (e) {}
+        const me = await Api.me(); if (me.ok && me.data) Api.saveProfile(me.data); toast('تم حفظ بياناتك', 'ok'); go('#/'); return;
+      }
       if (r.errors) {
         showErrors(r.errors);
         const extra = Object.keys(r.errors).filter(k => !node.querySelector('[data-field="' + k.replace(/\.\d+$/, '').replace('[]', '') + '"]'));
