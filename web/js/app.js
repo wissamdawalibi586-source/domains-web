@@ -310,7 +310,7 @@
     const node = el(
       '<div class="page">' +
       '<div class="appbar"><div class="bell" id="bell">' + Icon('bell', 'lg') + '<span class="badge" id="unread" hidden></span></div>' +
-      '  <h1>مرحباً بك! ' + (fname || '') + '</h1>' + (uni ? '<div class="sub">' + uni + '</div>' : '') + '</div>' +
+      '  <h1>مرحباً بك! ' + esc(fname) + '</h1>' + (uni ? '<div class="sub">' + uni + '</div>' : '') + '</div>' +
       '<div class="pagepad"><div id="acct"></div>' +
       '  <div class="hall"><h3>' + Icon('book') + ' حالة القاعة</h3><span class="badge" id="hallbadge" style="background:var(--surface-2);color:var(--muted)">…</span></div>' +
       '  <div class="bigcard">' +
@@ -323,6 +323,8 @@
       '    <div class="card" data-nav="#/events"><div class="ico">' + Icon('calendar-event') + '</div><h3>الفعاليات</h3></div>' +
       '    <div class="card" data-nav="#/projects"><div class="ico">' + Icon('briefcase') + '</div><h3>المشاريع</h3></div>' +
       '    <div class="card" data-nav="#/volunteers"><div class="ico">' + Icon('heart') + '</div><h3>الأنشطة التطوعية</h3></div>' +
+      '    <div class="card" data-nav="#/attendance"><div class="ico">' + Icon('scan') + '</div><h3>مسح حضور تدريب</h3></div>' +
+      '    <div class="card" data-nav="#/complaints"><div class="ico">' + Icon('megaphone') + '</div><h3>الشكاوى والاقتراحات</h3></div>' +
       '  </div>' +
       '  <div id="news"></div>' +
       '</div></div>'
@@ -678,7 +680,7 @@
           const when = s.date || s.starts_at_label || s.starts_at || s.time || '';
           const status = s.status_label || s.status || '';
           const color = s.status_color || 'var(--accent)';
-          body.appendChild(el('<div class="bk"><div class="when">' + title + '</div>' + (when ? '<div class="meta">' + when + '</div>' : '') + (status ? '<span class="tag" style="background:' + color + '22;color:' + color + '">' + status + '</span>' : '') + '</div>'));
+          body.appendChild(el('<div class="bk"><div class="when">' + esc(title) + '</div>' + (when ? '<div class="meta">' + esc(when) + '</div>' : '') + (status ? '<span class="tag" style="background:' + esc(color) + '22;color:' + esc(color) + '">' + esc(status) + '</span>' : '') + '</div>'));
         });
       });
     }
@@ -786,9 +788,9 @@
       const amt = +t.amount || 0;
       const cls = amt > 0 ? 'pos' : (amt < 0 ? 'neg' : '');
       const amtTxt = (amt > 0 ? '+' : '') + amt;
-      const meta = [t.transaction_type_label, t.created_at].filter(Boolean).join(' · ');
+      const meta = [t.transaction_type_label, t.created_at].filter(Boolean).map(esc).join(' · ');
       return '<div class="log-row"><div class="lic">' + ic + '</div>' +
-        '<div class="lmain"><div class="ltitle">' + (t.title || t.transaction_type_label || 'حركة') + '</div>' +
+        '<div class="lmain"><div class="ltitle">' + esc(t.title || t.transaction_type_label || 'حركة') + '</div>' +
         '<div class="lmeta">' + meta + '</div></div>' +
         '<div class="lamt ' + cls + '">' + (amt ? amtTxt : '0') + '<span class="lbal">الرصيد ' + (t.balance_after != null ? t.balance_after : '') + '</span></div></div>';
     }
@@ -823,10 +825,9 @@
   const ACT_TYPE_ICON = { event: 'calendar-event', training: 'graduation', workshop: 'briefcase', project: 'briefcase', volunteer: 'heart', volunteer_activity: 'heart', conference: 'users' };
   const ACT_STATUS_COLOR = { new: 'var(--accent-2)', available: 'var(--ok)', filled: 'var(--amber)', finished: 'var(--muted)', cancelled: 'var(--danger)' };
   const ENROLL_COLOR = { accepted: 'var(--ok)', pending_review: 'var(--amber)', waiting_list: 'var(--accent-2)', rejected: 'var(--danger)', withdrawn: 'var(--muted)', cancelled: 'var(--danger)' };
-  function esc(s) { return String(s == null ? '' : s).replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c])); }
   function statusBadge(color, label) { return '<span class="badge-status" style="background:' + color + '22;color:' + color + '">' + esc(label) + '</span>'; }
 
-  function escAttr(s) { return esc(s).replace(/"/g, '&quot;'); }
   function actImage(a) {
     const first = a.first_image_url || a.image_url || a.image || (Array.isArray(a.images) && a.images[0]) || '';
     return typeof first === 'string' ? first : (first.url || first.image_url || '');
@@ -849,7 +850,7 @@
     const iconName = ACT_TYPE_ICON[a.type] || ACT_TYPE_ICON[a.subtype] || 'star';
     const sColor = ACT_STATUS_COLOR[a.status] || 'var(--muted)';
     const imgUrl = actImage(a);
-    const img = imgUrl ? ('<img src="' + escAttr(imgUrl) + '" alt="" loading="lazy" />') : ('<span class="ph">' + Icon(iconName, 'xl') + '</span>');
+    const img = imgUrl ? ('<img src="' + esc(imgUrl) + '" alt="" loading="lazy" />') : ('<span class="ph">' + Icon(iconName, 'xl') + '</span>');
     const dateTxt = [a.start_date, (a.end_date && a.end_date !== a.start_date) ? ('← ' + a.end_date) : ''].filter(Boolean).join(' ');
     const loc = a.location && (a.location.address || a.location.detailed_address);
     const spots = (a.available_spots != null && a.capacity != null)
@@ -938,11 +939,11 @@
     Promise.all([Api.catalogDetails(kind, id), Api.myEnrollments()]).then(([r, me]) => {
       body.innerHTML = '';
       const mine = ((me.ok && me.data.enrollments) || []).find(x => x.kind === kind && String(x.activity_id || x.activity.id) === String(id));
-      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + (r.message || 'تعذّر تحميل النشاط') + '</div>')); return; }
+      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + esc(r.message || 'تعذّر تحميل النشاط') + '</div>')); return; }
       const a = r.data.activity || r.data.workshop || r.data.event || r.data.project || r.data;
       const iconName = ACT_TYPE_ICON[a.type] || 'star';
       const sColor = ACT_STATUS_COLOR[a.status] || 'var(--muted)';
-      const img = actImage(a) ? ('<div class="act-banner detail-hero"><img src="' + escAttr(actImage(a)) + '" alt="" /></div>') : ('<div class="act-banner detail-hero"><span class="ph">' + Icon(iconName, 'xxl') + '</span></div>');
+      const img = actImage(a) ? ('<div class="act-banner detail-hero"><img src="' + esc(actImage(a)) + '" alt="" /></div>') : ('<div class="act-banner detail-hero"><span class="ph">' + Icon(iconName, 'xxl') + '</span></div>');
       body.appendChild(el(img));
       const head = el('<div style="margin-top:14px">' +
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">' +
@@ -1028,7 +1029,7 @@
     const body = node.querySelector('#body');
     Api.myEnrollments().then(r => {
       body.innerHTML = '';
-      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
+      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + esc(r.message || 'تعذّر التحميل') + '</div>')); return; }
       const st = r.data.stats || {};
       const list = r.data.enrollments || r.data.data || [];
       body.appendChild(el('<div class="statgrid">' +
@@ -1246,7 +1247,7 @@
     Api.news().then(r => {
       body.innerHTML = '';
       const list = optArr(r);
-      if (!r.ok && !list.length) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('newspaper') + '</div>' + (r.message || 'تعذّر تحميل الأخبار') + '</div>')); return; }
+      if (!r.ok && !list.length) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('newspaper') + '</div>' + esc(r.message || 'تعذّر تحميل الأخبار') + '</div>')); return; }
       if (!list.length) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('newspaper') + '</div>لا توجد أخبار حاليًا.</div>')); return; }
       list.forEach(n => {
         const img = n.image || n.image_url || n.first_image_url || (n.images && n.images[0]) || '';
@@ -1268,14 +1269,14 @@
     const body = node.querySelector('#body');
     Api.newsDetails(id).then(r => {
       body.innerHTML = '';
-      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + (r.message || 'تعذّر تحميل الخبر') + '</div>')); return; }
+      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + esc(r.message || 'تعذّر تحميل الخبر') + '</div>')); return; }
       const n = r.data.news || r.data;
       const img = n.image || n.image_url || n.first_image_url || (n.images && n.images[0]) || '';
       if (img) { const b = el('<div class="act-banner detail-hero"><img src="' + esc(img) + '" alt="" /></div>'); body.appendChild(b); }
       body.appendChild(el('<h2 style="font-size:21px;font-weight:800;line-height:1.4;margin:14px 0 6px">' + esc(n.title || 'خبر') + '</h2>'));
       if (n.published_at || n.date || n.created_at) body.appendChild(el('<div class="muted" style="font-size:13px;margin-bottom:12px">' + Icon('calendar') + ' ' + esc(n.published_at || n.date || n.created_at) + '</div>'));
       const content = n.content || n.body || n.description || n.text || '';
-      if (looksHtml(content)) { const box = el('<div class="richtext"></div>'); box.innerHTML = content; body.appendChild(box); }
+      if (looksHtml(content)) body.appendChild(richHtml(content));
       else if (scheduleView(content)) body.appendChild(scheduleView(content));
       else { const box = el('<div class="note" style="white-space:pre-wrap;line-height:1.9"></div>'); box.textContent = content; body.appendChild(box); }
     });
@@ -1483,7 +1484,7 @@
 
       // 2) لا يوجد حجز اليوم → لا رمز
       if (un.reason === 'no_booking_today' || (!booking && !un.available_from)) {
-        const box = el('<div class="empty"><div class="ico">' + Icon('ticket') + '</div>' + (r.message || 'الدخول يتطلب حجزاً. احجز فترة للحصول على رمز الدخول.') + '</div>');
+        const box = el('<div class="empty"><div class="ico">' + Icon('ticket') + '</div>' + esc(r.message || 'الدخول يتطلب حجزاً. احجز فترة للحصول على رمز الدخول.') + '</div>');
         body.appendChild(box);
         const cta = el('<button class="btn block">' + Icon('calendar') + ' احجز مكانك الآن</button>');
         cta.addEventListener('click', () => go('#/study-zone'));
@@ -1580,19 +1581,19 @@
     const body = node.querySelector('#body');
     Api.me().then(r => {
       body.innerHTML = '';
-      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + (r.message || 'تعذّر تحميل الملف') + '</div>')); return; }
+      if (!r.ok || !r.data) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + esc(r.message || 'تعذّر تحميل الملف') + '</div>')); return; }
       const d = r.data; Api.saveProfile(d);
       const pr = d.profile || {};
       const facYear = [pr.faculty_name, (pr.academic_year ? ('السنة ' + pr.academic_year) : '')].filter(Boolean).map(esc).join(' - ');
       const photo = d.image_url || d.avatar;
-      const avatar = (photo && typeof photo === 'string') ? ('<img class="pf-av" src="' + escAttr(photo) + '" alt="" />') : '<div class="pf-av pf-ph">' + Icon('user', 'xl') + '</div>';
+      const avatar = (photo && typeof photo === 'string') ? ('<img class="pf-av" src="' + esc(photo) + '" alt="" />') : '<div class="pf-av pf-ph">' + Icon('user', 'xl') + '</div>';
       const st = accountState(d);
       const head = el('<div class="pf-head">' + avatar +
-        '<div class="pf-name">' + (d.full_name || ((d.first_name || '') + ' ' + (d.last_name || ''))) + '</div>' +
+        '<div class="pf-name">' + esc(d.full_name || ((d.first_name || '') + ' ' + (d.last_name || ''))) + '</div>' +
         (facYear ? '<div class="pf-sub">' + facYear + '</div>' : '') +
         '<div class="chips-row">' +
         '<span class="chip-badge acct-chip" style="--ab:' + st.color + '">' + Icon(st.icon) + ' ' + st.label + '</span>' +
-        (d.user_type_label ? '<span class="chip-badge teal">' + Icon('user') + ' ' + d.user_type_label + '</span>' : '') +
+        (d.user_type_label ? '<span class="chip-badge teal">' + Icon('user') + ' ' + esc(d.user_type_label) + '</span>' : '') +
         '</div></div>');
       body.appendChild(head);
       const banner = accountBanner(d);
@@ -1622,7 +1623,7 @@
           ['calendar', 'تاريخ الميلاد', d.birth_date],
           ['pin', 'مكان الإقامة', residence],
         ].filter(x => x[2]);
-        let h = '<div class="sec-head">المعلومات الأساسية</div>' + basic.map(x => infoRow(x[0], x[1], x[2])).join('') + '<div id="acad"></div>';
+        let h = '<div class="sec-head">المعلومات الأساسية</div>' + basic.map(x => infoRow(x[0], x[1], esc(x[2]))).join('') + '<div id="acad"></div>';
         // الخادم لا يُرجع البريد في بيانات الحساب، فلا نستطيع القول إنه ناقص
         h += '<div class="set-item" id="mail"><span class="si"><span class="si-ic">' + Icon('mail') + '</span>إضافة البريد الإلكتروني أو تغييره</span><span class="chev">' + Icon('chevron') + '</span></div>';
         h += '<button class="btn secondary block mt" id="edit">' + Icon('edit') + ' تعديل معلومات الحساب</button>';
@@ -1651,7 +1652,7 @@
             '<div class="card"><div class="muted" style="font-size:12px">نقاط مكتسبة</div><div style="font-size:19px;font-weight:800;margin-top:3px;color:var(--accent-2)">' + (t.points_earned || 0) + '</div></div></div>';
           const badges = a.badges || [];
           h += '<div class="sec-head">الشارات</div>';
-          if (badges.length) h += '<div class="grid">' + badges.map(x => '<div class="card"><div class="ico" style="color:var(--amber)">' + Icon('award') + '</div><h3>' + (x.name || x.title || x.label || 'شارة') + '</h3></div>').join('') + '</div>';
+          if (badges.length) h += '<div class="grid">' + badges.map(x => '<div class="card"><div class="ico" style="color:var(--amber)">' + Icon('award') + '</div><h3>' + esc(x.name || x.title || x.label || 'شارة') + '</h3></div>').join('') + '</div>';
           else h += '<div class="empty"><div class="ico">' + Icon('award') + '</div>لا توجد شارات بعد.</div>';
           tabBody.innerHTML = h;
         });
@@ -1661,7 +1662,7 @@
           const parts = a.participation || [];
           if (!parts.length) { tabBody.innerHTML = '<div class="empty"><div class="ico">' + Icon('file') + '</div>لا توجد شهادات/إنجازات بعد.</div>'; return; }
           tabBody.innerHTML = '<div class="sec-head">سجلّ المشاركات</div>' + parts.map(x =>
-            '<div class="bk"><div class="when">' + (x.title || x.track_label || 'مشاركة') + '</div><div class="meta">' + [x.track_label, x.date].filter(Boolean).join(' · ') + '</div></div>').join('');
+            '<div class="bk"><div class="when">' + esc(x.title || x.track_label || 'مشاركة') + '</div><div class="meta">' + [x.track_label, x.date].filter(Boolean).map(esc).join(' · ') + '</div></div>').join('');
         });
       }
       renderInfo();
@@ -1702,7 +1703,215 @@
     return '<div class="field" data-field="' + dataField + '"><label>' + label + '</label><input class="input" id="' + id + '" type="' + (type || 'text') + '" ' + (extra || '') + ' /><div class="err"></div></div>';
   }
 
-  /* ---------- إكمال الملف الشخصي / التسجيل الكامل ---------- */
+  /* ---------- الاستمارة الأكاديمية والوثائق ----------
+     مشتركة بين إنشاء الحساب وتعديل المعلومات وتغيير النوع.
+     الأنواع والمفاتيح كما في التطبيق الأصلي. إن طلب الخادم حقلًا لم نعرضه أظهرناه مع رسالته (revealFields). */
+  const yearNow = new Date().getFullYear();
+  const ACAD_FIELDS = {
+    school_name: { label: 'اسم المدرسة' },
+    school_type: { label: 'نوع المدرسة', options: 'school_types' },
+    certificate_type_id: { label: 'نوع الشهادة', load: () => Api.certificateTypes() },
+    syllabus_type_id: { label: 'نوع المنهاج', parent: 'certificate_type_id', load: v => Api.syllabusTypes(v) },
+    student_mark: { label: 'مجموع الطالب', type: 'number', extra: 'min="0" step="0.01"' },
+    university_id: { label: 'الجامعة', load: () => Api.universities() },
+    faculty_id: { label: 'الكلية', parent: 'university_id', load: v => Api.faculties(v) },
+    major_id: { label: 'التخصص', parent: 'faculty_id', load: v => Api.facMajors(v) },
+    academic_year: { label: 'السنة الدراسية', type: 'number', extra: 'min="1" max="7"' },
+    student_id: { label: 'الرقم الجامعي' },
+    expected_graduation_year: { label: 'سنة التخرج المتوقعة', type: 'number', extra: 'min="' + yearNow + '" max="' + (yearNow + 15) + '"' },
+    graduation_year: { label: 'سنة التخرج', type: 'number', extra: 'min="1950" max="' + yearNow + '"' },
+    degree_level: { label: 'درجة الشهادة', options: 'degree_levels' },
+    degree_type: { label: 'نوع الدرجة', options: 'degree_types' },
+    studying_type: { label: 'نوع الدراسة', options: 'studying_types' },
+    study_level: { label: 'المستوى الدراسي', options: 'study_levels' },
+    years_of_study: { label: 'عدد سنوات الدراسة', type: 'number', extra: 'min="1" max="10"' },
+    work_type_id: { label: 'نوع العمل', load: () => Api.workTypes() },
+    work_field_id: { label: 'مجال العمل', load: () => Api.workFields() },
+    middle_name: { label: 'اسم الأب' },
+    specialization: { label: 'الاختصاص' },
+  };
+  const ACAD_BY_TYPE = {
+    high_school_student: ['school_name', 'school_type'],
+    post_high_school_student: ['certificate_type_id', 'syllabus_type_id', 'student_mark'],
+    university_student: ['university_id', 'faculty_id', 'major_id', 'academic_year', 'student_id', 'expected_graduation_year'],
+    graduated_student: ['university_id', 'faculty_id', 'major_id', 'graduation_year'],
+    higher_education_student: ['university_id', 'faculty_id', 'major_id', 'degree_level', 'degree_type'],
+  };
+  const DOC_LABELS = {
+    high_school_student: ['الهوية الشخصية (الوجه الأمامي)', 'الهوية الشخصية (الوجه الخلفي)'],
+    post_high_school_student: ['شهادة الثانوية العامة', 'وثيقة ثانية'],
+    university_student: ['البطاقة الجامعية (الوجه الأمامي)', 'البطاقة الجامعية (الوجه الخلفي)'],
+    graduated_student: ['شهادة التخرج أو ما يثبته', 'وثيقة ثانية'],
+    teacher: ['شهادة التخرج', 'إثبات التدريس في جامعة'],
+  };
+  // يحوّل خطأ مثل verification_documents.0 أو kept_document_ids[] إلى اسم الحقل
+  const errKey = k => k.replace(/\.\d+$/, '').replace('[]', '');
+
+  function mountAcademic(host, type, enums, values) {
+    values = values || {};
+    host.innerHTML = '';
+    const ctl = key => host.querySelector('[data-field="' + key + '"] .input');
+    const readId = key => { const v = values[key]; if (v != null && typeof v !== 'object') return v; const o = values[key.replace(/_id$/, '')]; return o && typeof o === 'object' ? (o.id != null ? o.id : o.value) : ''; };
+    function loadOptions(key, preset) {
+      const f = ACAD_FIELDS[key], sel = ctl(key);
+      if (f.options) {
+        const list = enums[f.options] || [];
+        fillSelect(sel, Array.isArray(list) ? list : [], 'اختر…');
+        sel.value = preset || '';
+        return;
+      }
+      const parent = f.parent && ctl(f.parent);
+      if (parent && !parent.value && !(preset && readId(f.parent))) { fillSelect(sel, [], 'اختر ' + ACAD_FIELDS[f.parent].label + ' أولًا'); return; }
+      const parentVal = parent ? (parent.value || readId(f.parent)) : undefined;
+      fillSelect(sel, [], 'جارِ التحميل…');
+      f.load(parentVal).then(r => {
+        // تغيّر الاختيار الأعلى أثناء التحميل: نهمل النتيجة القديمة
+        if (parent && parent.value && String(parent.value) !== String(parentVal)) return;
+        fillSelect(sel, optArr(r), r.ok ? 'اختر…' : 'تعذّر التحميل');
+        sel.value = preset || '';
+      });
+    }
+    // هل غيّر المستخدم هذا الاختيار أو ما فوقه؟ (الفارغ وحده لا يكفي: قد تكون القائمة لم تُحمَّل)
+    function changed(key) {
+      const c = ctl(key), up = ACAD_FIELDS[key].parent;
+      if (c && c.value) return c.value !== String(readId(key) || '');
+      return up ? changed(up) : false;
+    }
+    function add(key) {
+      const f = ACAD_FIELDS[key] || { label: key };
+      const isSel = !!(f.options || f.load);
+      host.appendChild(el(isSel ? selField(key, f.label, 'ac_' + key) : inField(key, f.label, 'ac_' + key, f.type, f.extra)));
+      const v = readId(key);
+      if (!isSel) { if (v !== '' && v != null) ctl(key).value = v; return; }
+      loadOptions(key, v);
+      ctl(key).addEventListener('change', () => {
+        // الأبناء المباشرون يُعاد تحميلهم، وأبناؤهم يُفرَّغون
+        Object.keys(ACAD_FIELDS).filter(k => ACAD_FIELDS[k].parent === key && ctl(k)).forEach(k => { loadOptions(k); ctl(k).dispatchEvent(new Event('change')); });
+        if (key === 'certificate_type_id' || key === 'syllabus_type_id') updateMax();
+      });
+    }
+    function updateMax() {
+      const c = ctl('certificate_type_id'), s = ctl('syllabus_type_id'), m = ctl('student_mark');
+      if (!m) return;
+      m.removeAttribute('max'); m.placeholder = '';
+      if (!c || !s || !c.value || !s.value) return;
+      Api.maxMark(c.value, s.value).then(r => {
+        const d = r.ok ? r.data : null, max = Number(d && typeof d === 'object' ? d.max_mark : d);
+        if (max > 0) { m.max = max; m.placeholder = 'من ' + max; }
+      });
+    }
+    (ACAD_BY_TYPE[type] || []).forEach(add);
+    return {
+      add,
+      collect() {
+        const out = {};
+        host.querySelectorAll('[data-field] .input').forEach(i => { 
+          const key = i.closest('[data-field]').dataset.field, v = i.value.trim(), up = (ACAD_FIELDS[key] || {}).parent;
+          if (v) out[key] = v;
+          // تغيّر الاختيار الأعلى ولم يُختر بديل: لا نُبقي القيمة القديمة التابعة لغيره
+          else if (up && changed(up)) out[key] = '';
+        });
+        return out;
+      },
+      // خطأ يُكتشف قبل الإرسال، أو null
+      check() {
+        const m = ctl('student_mark');
+        return m && m.max && Number(m.value) > Number(m.max) ? { student_mark: ['المجموع يجب ألا يتجاوز ' + m.max] } : null;
+      },
+    };
+  }
+
+  // صور الهاتف كبيرة على الشبكات البطيئة: نصغّر ما يزيد على 1 م.ب. عند أي تعذّر يُرسَل الأصل
+  async function shrinkImage(file) {
+    if (!/^image\//.test(file.type) || file.size < 1024 * 1024 || !window.createImageBitmap) return file;
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+      return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+    } catch (e) { return file; }
+  }
+
+  // خانة اختيار صورة مع معاينة. onPick يستلم الملف بعد تصغيره
+  function photoSlot(label, url, onPick) {
+    const slot = el('<label class="card docslot"><span class="docthumb">' + (url ? '<img src="' + esc(url) + '" alt="" />' : Icon('camera')) + '</span><span class="docname">' + esc(label) + '</span><span class="docact">' + (url ? 'تغيير الصورة' : 'اختيار صورة') + '</span><input type="file" accept="image/*" /></label>');
+    const inp = slot.querySelector('input'), thumb = slot.querySelector('.docthumb');
+    const im0 = thumb.querySelector('img');
+    if (im0) im0.addEventListener('error', () => { thumb.innerHTML = Icon('file'); });
+    inp.addEventListener('change', async () => {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      const im = document.createElement('img'); im.alt = ''; im.src = URL.createObjectURL(f);
+      thumb.innerHTML = ''; thumb.appendChild(im);
+      slot.querySelector('.docact').textContent = 'تغيير الصورة';
+      slot.classList.add('picked');
+      const job = shrinkImage(f);
+      onPick(job); // وعد: الحفظ ينتظره
+    });
+    return slot;
+  }
+
+  // وثائق الحساب الحالية بأي شكل يعيدها الخادم
+  function accountDocs(d) {
+    const p = d.profile || {};
+    const list = [d.verification_documents, p.verification_documents, d.documents].find(Array.isArray) || [];
+    return list.map(x => (typeof x === 'string' ? { url: x } : { id: x.id, url: x.url || x.image_url || x.file_url || x.path || '' }));
+  }
+  function mountDocs(host, type, count, existing) {
+    existing = existing || [];
+    host.innerHTML = '';
+    const picks = [], grid = el('<div class="grid" style="margin-top:8px"></div>');
+    const labels = DOC_LABELS[type] || ['الوثيقة الأولى', 'الوثيقة الثانية'];
+    for (let i = 0; i < Math.max(count, existing.length); i++) {
+      grid.appendChild(photoSlot(count === 1 && i === 0 ? labels[0].replace(' (الوجه الأمامي)', '') : (labels[i] || 'وثيقة ' + (i + 1)), existing[i] && existing[i].url, job => { picks[i] = job; }));
+    }
+    host.appendChild(grid);
+    host.appendChild(el('<div class="field docerr" data-field="verification_documents"><div class="err"></div></div>'));
+    return {
+      missing: () => Math.max(0, count - Array.from({ length: count }, (_, i) => picks[i] || existing[i]).filter(Boolean).length),
+      async collect() {
+        const files = (await Promise.all(picks)).filter(Boolean);
+        // عند رفع وثيقة جديدة نخبر الخادم بالوثائق الباقية كي لا تُحذف
+        const kept = files.length ? existing.filter((x, i) => !picks[i] && x.id != null).map(x => x.id) : [];
+        return { files, kept };
+      },
+    };
+  }
+
+  // يعرض أخطاء الخادم على حقولها، ويضيف أي حقل مطلوب لم يكن ظاهرًا
+  function revealFields(node, acad, errors) {
+    const flat = {};
+    Object.keys(errors).forEach(k => { const e = errKey(k); if (!flat[e]) flat[e] = [].concat(errors[k]); });
+    Object.keys(flat).forEach(k => { if (acad && ACAD_FIELDS[k] && !node.querySelector('[data-field="' + k + '"]')) acad.add(k); });
+    showErrors(flat);
+    const other = Object.keys(flat).filter(k => !node.querySelector('[data-field="' + k + '"]'));
+    if (other.length) toast(flat[other[0]][0], 'err');
+    const first = node.querySelector('.field.invalid');
+    if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+  const MARITAL_DEFAULT = [{ value: 'single', name: 'أعزب' }, { value: 'married', name: 'متزوج' }];
+  const maritalOf = en => { const m = en.marital_statuses || en.marital_status; return Array.isArray(m) && m.length ? m : MARITAL_DEFAULT; };
+  function academicTypesOf(en) {
+    const t = en.academic_types || en.academic_type || en.academic_statuses;
+    if (Array.isArray(t)) return t;
+    const k = Object.keys(en).find(key => /academic|type/i.test(key) && Array.isArray(en[key]));
+    return k ? en[k] : [];
+  }
+  // الحقول القابلة لإعادة الإرسال من الملف الحالي (الخادم يطلب الملف كاملًا عند الحفظ)
+  function editableProfile(d) {
+    const b = {};
+    Object.keys(d).forEach(k => { if (d[k] === null || typeof d[k] !== 'object') b[k] = d[k]; });
+    ['id', 'user_code', 'avatar', 'avatar_url', 'image_url', 'full_name', 'gender_label', 'user_type_label', 'marital_status_label', 'nationality', 'created_at', 'updated_at', 'longitude', 'latitude', 'is_active', 'status', 'points', 'mobile_verified_at', 'verified_by_admin', 'modification_status', 'modification_instructions', 'is_profile_complete'].forEach(k => delete b[k]);
+    // تاريخا قبول الشروط يُعادان كما هما، ولا يُرسلان فارغين
+    ['terms_accepted_at', 'study_zone_terms_accepted_at'].forEach(k => { if (!b[k]) delete b[k]; });
+    const p = d.profile || {};
+    Object.keys(ACAD_FIELDS).forEach(k => { if (b[k] == null && p[k] != null && typeof p[k] !== 'object') b[k] = p[k]; });
+    return Object.assign(b, { accepted_terms: true, accepted_general_terms: true, consent: true });
+  }
+
+  /* ---------- إكمال الملف (حساب جديد) ---------- */
   function screenCompleteProfile() {
     const node = el(
       '<div class="page">' +
@@ -1710,6 +1919,7 @@
       '<div class="pagepad">' +
       '<div class="sec-head">المعلومات الشخصية</div>' +
       inField('first_name', 'الاسم الأول', 'first_name') +
+      inField('middle_name', 'اسم الأب', 'middle_name') +
       inField('last_name', 'الكنية', 'last_name') +
       '<div class="field" data-field="gender"><label>الجنس</label><select class="input" id="gender"><option value="">اختر…</option><option value="male">ذكر</option><option value="female">أنثى</option></select><div class="err"></div></div>' +
       selField('marital_status', 'الحالة الاجتماعية', 'marital_status') +
@@ -1718,17 +1928,15 @@
       selField('governorate_id', 'المحافظة', 'gov') +
       selField('area_id', 'المنطقة', 'area') +
       inField('address', 'العنوان', 'address') +
-      '<div class="field" data-field="is_working"><label>هل تعمل حالياً؟</label><div class="seg" style="margin-bottom:0"><button type="button" data-w="0" class="on">لا</button><button type="button" data-w="1">نعم</button></div><div class="err"></div></div>' +
+      '<div class="field"><label>هل تعمل حالياً؟</label><div class="seg" style="margin-bottom:0"><button type="button" data-w="0" class="on">لا</button><button type="button" data-w="1">نعم</button></div></div>' +
+      '<div id="workBlock"></div>' +
       '<div class="sec-head">المعلومات الأكاديمية</div>' +
       '<div class="field" data-field="academic_type"><label>الحالة الأكاديمية</label><select class="input" id="academic_type"><option value="">جارِ التحميل…</option></select><div class="err"></div></div>' +
       '<div id="academicBlock"></div>' +
       '<div class="sec-head">وثائق التحقق</div>' +
-      '<p class="muted" style="font-size:13px;margin-top:-4px">ارفع صورة وثيقة تُثبت حالتك الأكاديمية (الوجه الأمامي والخلفي).</p>' +
-      '<div class="grid" data-field="verification_documents">' +
-      '  <label class="card" style="cursor:pointer;min-height:120px;justify-content:center"><div class="ico" id="fthumb">' + Icon('camera') + '</div><div style="font-size:13px">الوجه الأمامي</div><input type="file" id="docFront" accept="image/*" style="display:none"></label>' +
-      '  <label class="card" style="cursor:pointer;min-height:120px;justify-content:center"><div class="ico" id="bthumb">' + Icon('camera') + '</div><div style="font-size:13px">الوجه الخلفي</div><input type="file" id="docBack" accept="image/*" style="display:none"></label>' +
-      '</div><div class="err" data-err="verification_documents" style="color:var(--danger);font-size:12.5px;margin-top:6px;display:none"></div>' +
-      '<div class="field" data-field="email"><label>البريد الإلكتروني (اختياري)</label><input class="input" id="email" type="email" dir="ltr" /><div class="err"></div></div>' +
+      '<p class="muted" style="font-size:13px;margin-top:-4px">ارفع صورة وثيقة تُثبت حالتك الأكاديمية.</p>' +
+      '<div id="docs"></div>' +
+      inField('email', 'البريد الإلكتروني (اختياري)', 'email', 'email', 'dir="ltr"') +
       '<div class="sec-head">الشروط والأحكام</div>' +
       '<div class="terms-box" id="termsBox"></div>' +
       '<label class="agree-row"><input type="checkbox" id="agreeChk" /><span>قرأتُ وأوافق على <b>شروط الخدمة وسياسة الخصوصية</b>.</span></label>' +
@@ -1737,92 +1945,57 @@
       '</div></div>'
     );
     render(node);
-    const gov = node.querySelector('#gov'), area = node.querySelector('#area'), save = node.querySelector('#save');
-    const academicBlock = node.querySelector('#academicBlock');
-    node.querySelector('#birth_date').max = fmtDate(new Date());
-    node.querySelector('#termsBox').textContent = TERMS_TEXT;
-    const agreeChk = node.querySelector('#agreeChk');
-    agreeChk.addEventListener('change', () => { if (agreeChk.checked) node.querySelector('[data-err="agree"]').style.display = 'none'; });
-    let isWorking = '0';
-    node.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => { isWorking = b.dataset.w; node.querySelectorAll('[data-w]').forEach(x => x.classList.toggle('on', x === b)); }));
+    const $ = id => node.querySelector('#' + id);
+    const gov = $('gov'), area = $('area'), save = $('save'), at = $('academic_type');
+    $('birth_date').max = fmtDate(new Date());
+    $('termsBox').textContent = TERMS_TEXT;
+    const agreeChk = $('agreeChk'), agreeErr = node.querySelector('[data-err="agree"]');
+    agreeChk.addEventListener('change', () => { if (agreeChk.checked) agreeErr.style.display = 'none'; });
 
-    // صور المستند
-    let frontFile = null, backFile = null;
-    function hookFile(inputId, thumbId, set) {
-      const inp = node.querySelector('#' + inputId);
-      inp.addEventListener('change', () => {
-        const f = inp.files && inp.files[0]; if (!f) return; set(f);
-        const th = node.querySelector('#' + thumbId);
-        const url = URL.createObjectURL(f);
-        th.outerHTML = '<img id="' + thumbId + '" src="' + url + '" style="width:100%;height:70px;object-fit:cover;border-radius:8px" />';
-      });
-    }
-    hookFile('docFront', 'fthumb', f => frontFile = f);
-    hookFile('docBack', 'bthumb', f => backFile = f);
+    let enums = {}, isWorking = '0', acad = mountAcademic($('academicBlock'), '', enums), work = null;
+    let docs = mountDocs($('docs'), '', 2);
+    node.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => {
+      isWorking = b.dataset.w;
+      node.querySelectorAll('[data-w]').forEach(x => x.classList.toggle('on', x === b));
+      work = mountAcademic($('workBlock'), '', enums);
+      if (isWorking === '1') { work.add('work_type_id'); work.add('work_field_id'); }
+    }));
 
-    // القوائم العامة
-    Api.nationalities().then(r => fillSelect(node.querySelector('#nationality'), optArr(r), 'اختر الجنسية'));
+    Api.nationalities().then(r => fillSelect($('nationality'), optArr(r), 'اختر الجنسية'));
     Api.governorates().then(r => fillSelect(gov, optArr(r).slice().reverse(), 'اختر المحافظة'));
     Api.academicEnums().then(r => {
-      const d = (r.ok && r.data) || {};
-      const marital = d.marital_statuses || d.marital_status || [];
-      if (Array.isArray(marital) && marital.length) fillSelect(node.querySelector('#marital_status'), marital, 'اختر…');
-      else fillSelect(node.querySelector('#marital_status'), [{ value: 'single', name: 'أعزب' }, { value: 'married', name: 'متزوج' }], 'اختر…');
-      let types = d.academic_types || d.academic_type; if (!types) { const k = Object.keys(d).find(key => /type/i.test(key) && Array.isArray(d[key])); types = k ? d[k] : []; }
-      fillSelect(node.querySelector('#academic_type'), types || [], 'اختر…');
+      enums = (r.ok && r.data) || {};
+      fillSelect($('marital_status'), maritalOf(enums), 'اختر…');
+      fillSelect(at, academicTypesOf(enums), 'اختر…');
     });
     gov.addEventListener('change', () => {
-      fillSelect(area, [], 'جارِ التحميل…');
       if (!gov.value) { fillSelect(area, [], 'اختر المحافظة أولاً'); return; }
+      fillSelect(area, [], 'جارِ التحميل…');
       Api.areas(gov.value).then(r => fillSelect(area, optArr(r).slice().reverse(), 'اختر المنطقة'));
     });
-
-    // الحقول الأكاديمية حسب النوع
-    const at = node.querySelector('#academic_type');
     at.addEventListener('change', () => {
-      const label = (at.options[at.selectedIndex] || {}).textContent || '';
-      const isUni = /universit|جامع/i.test(label) || /universit/i.test(at.value);
-      if (isUni) {
-        academicBlock.innerHTML =
-          selField('university_id', 'اسم الجامعة', 'university') +
-          selField('faculty_id', 'الكلية', 'faculty') +
-          selField('major_id', 'التخصص', 'major') +
-          inField('academic_year', 'السنة الدراسية', 'academic_year', 'number', 'min="1" max="7"') +
-          inField('university_number', 'الرقم الجامعي', 'university_number') +
-          inField('expected_graduation_year', 'سنة التخرج المتوقعة', 'expected_graduation_year', 'number', 'min="2024" max="2040"');
-        const uni = node.querySelector('#university'), fac = node.querySelector('#faculty'), major = node.querySelector('#major');
-        Api.universities().then(r => fillSelect(uni, optArr(r), 'اختر الجامعة'));
-        uni.addEventListener('change', () => { fillSelect(fac, [], '…'); fillSelect(major, [], '…'); if (uni.value) Api.faculties(uni.value).then(r => fillSelect(fac, optArr(r), 'اختر الكلية')); });
-        fac.addEventListener('change', () => { fillSelect(major, [], '…'); if (fac.value) Api.facMajors(fac.value).then(r => fillSelect(major, optArr(r), 'اختر التخصص')); });
-      } else {
-        academicBlock.innerHTML =
-          selField('certificate_type_id', 'نوع الشهادة', 'cert') +
-          selField('syllabus_type_id', 'نوع المنهاج', 'syl') +
-          inField('student_mark', 'العلامة / المعدّل', 'student_mark', 'number', 'min="0" step="0.01"');
-        const cert = node.querySelector('#cert'), syl = node.querySelector('#syl');
-        Api.certificateTypes().then(r => fillSelect(cert, optArr(r), 'اختر الشهادة'));
-        cert.addEventListener('change', () => { fillSelect(syl, [], '…'); if (cert.value) Api.syllabusTypes(cert.value).then(r => fillSelect(syl, optArr(r), 'اختر المنهاج')); });
-      }
+      acad = mountAcademic($('academicBlock'), at.value, enums);
+      docs = mountDocs($('docs'), at.value, 2);
     });
 
     save.addEventListener('click', async () => {
       showErrors(null);
-      if (!agreeChk.checked) { node.querySelector('[data-err="agree"]').style.display = 'block'; node.querySelector('.terms-box').scrollIntoView({ block: 'center' }); return; }
+      if (!agreeChk.checked) { agreeErr.style.display = 'block'; node.querySelector('.terms-box').scrollIntoView({ block: 'center' }); return; }
+      const early = acad.check(); if (early) { revealFields(node, acad, early); return; }
+      btnLoading(save, true);
       const fd = new FormData();
-      const add = (k, v) => { if (v !== '' && v != null) fd.append(k, v); };
-      node.querySelectorAll('[data-field]').forEach(f => {
-        const key = f.dataset.field;
-        const ctl = f.querySelector('input:not([type=file]), select');
-        if (ctl) add(key, ctl.value.trim ? ctl.value.trim() : ctl.value);
-      });
+      const add = (k, v) => { if (v !== '' && v != null) fd.set(k, v); };
+      ['first_name', 'middle_name', 'last_name', 'gender', 'marital_status', 'birth_date', 'address', 'academic_type', 'email'].forEach(k => add(k, $(k).value.trim()));
+      add('nationality_id', $('nationality').value); add('governorate_id', gov.value); add('area_id', area.value);
+      const extra = Object.assign({}, work ? work.collect() : {}, acad.collect());
+      Object.keys(extra).forEach(k => add(k, extra[k]));
+      if (extra.student_id) add('university_number', extra.student_id); // الاسم الذي كانت الاستمارة ترسله
       fd.set('is_working', isWorking);
       // الموافقة على الشروط عند التسجيل — الحقلان المؤكَّدان (تاريخ اليوم) كما يفعل التطبيق الأصلي
       const td = fmtDate(new Date());
       fd.set('terms_accepted_at', td); fd.set('study_zone_terms_accepted_at', td);
       fd.set('accepted_terms', '1'); fd.set('agree_terms', '1'); fd.set('terms_accepted', '1');
-      if (frontFile) fd.append('verification_documents[]', frontFile);
-      if (backFile) fd.append('verification_documents[]', backFile);
-      btnLoading(save, true);
+      (await docs.collect()).files.forEach(f => fd.append('verification_documents[]', f));
       const r = await Api.registerAcademic(fd);
       btnLoading(save, false);
       if (r.ok) {
@@ -1830,14 +2003,8 @@
         try { await Api.acceptTerms(); } catch (e) {}
         const me = await Api.me(); if (me.ok && me.data) Api.saveProfile(me.data); toast('تم حفظ بياناتك', 'ok'); go('#/'); return;
       }
-      if (r.errors) {
-        showErrors(r.errors);
-        const extra = Object.keys(r.errors).filter(k => !node.querySelector('[data-field="' + k.replace(/\.\d+$/, '').replace('[]', '') + '"]'));
-        const de = node.querySelector('[data-err="verification_documents"]');
-        const vkey = Object.keys(r.errors).find(k => /verification_documents/.test(k));
-        if (vkey && de) { de.textContent = [].concat(r.errors[vkey])[0]; de.style.display = 'block'; }
-        if (extra.length) toast('حقول ناقصة: ' + extra.join('، '), 'err');
-      } else { toast(r.message || 'تعذّر الحفظ', 'err'); }
+      if (r.errors && Object.keys(r.errors).length) revealFields(node, acad, r.errors);
+      else toast(r.message || 'تعذّر الحفظ', 'err');
     });
   }
 
@@ -1847,51 +2014,64 @@
     node.querySelector('#back').addEventListener('click', () => go('#/profile'));
     render(node);
     const body = node.querySelector('#body');
-    Api.me().then(r => {
+    Promise.all([Api.me(), Api.academicEnums()]).then(([r, en]) => {
       if (!r.ok || !r.data) { body.innerHTML = ''; body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>تعذّر تحميل البيانات</div>')); return; }
-      const d = r.data, p = d.profile || {};
-      const isUni = !!p.university_id || /university/i.test(d.academic_type || '');
+      const d = r.data, p = d.profile || {}, enums = (en.ok && en.data) || {};
+      const type = ACAD_BY_TYPE[d.academic_type] ? d.academic_type : (p.university_id ? 'university_student' : d.academic_type || '');
       body.innerHTML =
+        '<div id="note"></div>' +
+        '<div class="sec-head">الصورة الشخصية</div><div id="avatarBox" class="avatarbox"></div>' +
         '<div class="sec-head">المعلومات الشخصية</div>' +
-        inField('x', 'الاسم الأول', 'e_first') + inField('x', 'الاسم الأوسط', 'e_middle') + inField('x', 'الكنية', 'e_last') +
-        '<div class="field"><label>الجنس</label><select class="input" id="e_gender"><option value="male">ذكر</option><option value="female">أنثى</option></select></div>' +
-        selField('x', 'الحالة الاجتماعية', 'e_marital') + inField('x', 'تاريخ الميلاد', 'e_birth', 'date', 'dir="ltr"') +
-        selField('x', 'الجنسية', 'e_nat') + selField('x', 'المحافظة', 'e_gov') + selField('x', 'المنطقة', 'e_area') + inField('x', 'العنوان', 'e_address') +
-        (isUni ? ('<div class="sec-head">المعلومات الأكاديمية</div>' + selField('x', 'الجامعة', 'e_uni') + selField('x', 'الكلية', 'e_fac') + selField('x', 'التخصص', 'e_major') + inField('x', 'السنة الدراسية', 'e_year', 'number', 'min="1" max="7"') + inField('x', 'الرقم الجامعي', 'e_sid') + inField('x', 'سنة التخرج المتوقعة', 'e_grad', 'number')) : '') +
+        inField('first_name', 'الاسم الأول', 'e_first') + inField('middle_name', 'اسم الأب', 'e_middle') + inField('last_name', 'الكنية', 'e_last') +
+        '<div class="field" data-field="gender"><label>الجنس</label><select class="input" id="e_gender"><option value="male">ذكر</option><option value="female">أنثى</option></select><div class="err"></div></div>' +
+        selField('marital_status', 'الحالة الاجتماعية', 'e_marital') + inField('birth_date', 'تاريخ الميلاد', 'e_birth', 'date', 'dir="ltr"') +
+        selField('nationality_id', 'الجنسية', 'e_nat') + selField('governorate_id', 'المحافظة', 'e_gov') + selField('area_id', 'المنطقة', 'e_area') + inField('address', 'العنوان', 'e_address') +
+        '<div class="sec-head">المعلومات الأكاديمية</div><div id="academicBlock"></div>' +
+        '<div class="sec-head">وثائق التحقق</div><p class="muted" style="font-size:13px;margin-top:-4px">غيّر الصورة التي تحتاج إلى تحديث فقط. قد تراجع الإدارة الوثيقة الجديدة قبل إعادة تفعيل حسابك.</p><div id="docs"></div>' +
         '<button class="btn block mt" id="e_save">حفظ التعديلات</button>';
-      const S = (id, v) => { const e = node.querySelector('#' + id); if (e && v != null) e.value = v; };
+      const $ = id => node.querySelector('#' + id);
+      // ملاحظة الإدارة تبقى أمام المستخدم أثناء التعديل
+      const st = accountState(d);
+      if (st.note) { const n = el('<div class="note"></div>'); n.textContent = 'ملاحظة الإدارة: ' + st.note; $('note').appendChild(n); }
+      let avatarJob = null;
+      const photo = d.image_url || d.avatar_url || d.avatar;
+      $('avatarBox').appendChild(photoSlot('صورة الحساب', typeof photo === 'string' ? photo : '', job => { avatarJob = job; }));
+      $('avatarBox').appendChild(el('<div class="field docerr" data-field="avatar"><div class="err"></div></div>'));
+      const S = (id, v) => { if (v != null) $(id).value = v; };
       S('e_first', d.first_name); S('e_middle', d.middle_name); S('e_last', d.last_name);
-      node.querySelector('#e_gender').value = d.gender || 'male';
-      S('e_birth', d.birth_date); S('e_address', d.address);
-      node.querySelector('#e_birth').max = fmtDate(new Date());
-      Api.academicEnums().then(x => { const m = (x.data && (x.data.marital_statuses || x.data.marital_status)) || [{ value: 'single', name: 'أعزب' }, { value: 'married', name: 'متزوج' }]; fillSelect(node.querySelector('#e_marital'), m, 'اختر…'); node.querySelector('#e_marital').value = d.marital_status || ''; });
-      Api.nationalities().then(x => { fillSelect(node.querySelector('#e_nat'), optArr(x), 'اختر…'); node.querySelector('#e_nat').value = d.nationality_id || ''; });
-      const areaSel = node.querySelector('#e_area');
-      function loadAreas(gid, pre) { if (!gid) { fillSelect(areaSel, [], 'اختر المحافظة أولاً'); return; } Api.areas(gid).then(x => { fillSelect(areaSel, optArr(x).slice().reverse(), 'اختر…'); if (pre) areaSel.value = pre; }); }
-      Api.governorates().then(x => { const g = node.querySelector('#e_gov'); fillSelect(g, optArr(x).slice().reverse(), 'اختر…'); g.value = d.governorate_id || ''; loadAreas(d.governorate_id, d.area_id); });
-      node.querySelector('#e_gov').addEventListener('change', e => loadAreas(e.target.value));
-      if (isUni) {
-        const uni = node.querySelector('#e_uni'), fac = node.querySelector('#e_fac'), major = node.querySelector('#e_major');
-        S('e_year', p.academic_year); S('e_sid', p.student_id); S('e_grad', p.expected_graduation_year);
-        Api.universities().then(x => { fillSelect(uni, optArr(x), 'اختر…'); uni.value = p.university_id || ''; if (p.university_id) Api.faculties(p.university_id).then(y => { fillSelect(fac, optArr(y), 'اختر…'); fac.value = p.faculty_id || ''; if (p.faculty_id) Api.facMajors(p.faculty_id).then(z => { fillSelect(major, optArr(z), 'اختر…'); major.value = p.major_id || ''; }); }); });
-        uni.addEventListener('change', () => { fillSelect(fac, [], '…'); fillSelect(major, [], '…'); if (uni.value) Api.faculties(uni.value).then(y => fillSelect(fac, optArr(y), 'اختر…')); });
-        fac.addEventListener('change', () => { fillSelect(major, [], '…'); if (fac.value) Api.facMajors(fac.value).then(z => fillSelect(major, optArr(z), 'اختر…')); });
-      }
-      node.querySelector('#e_save').addEventListener('click', async () => {
-        const save = node.querySelector('#e_save'); btnLoading(save, true);
-        const me = await Api.me(); const cur = me.data || {};
-        const b = {};
-        Object.keys(cur).forEach(k => { if (cur[k] === null || typeof cur[k] !== 'object') b[k] = cur[k]; });
-        ['id', 'user_code', 'avatar', 'full_name', 'gender_label', 'user_type_label', 'marital_status_label', 'nationality', 'created_at', 'updated_at', 'terms_accepted_at', 'study_zone_terms_accepted_at', 'longitude', 'latitude', 'is_active', 'status', 'points', 'mobile_verified_at', 'verified_by_admin'].forEach(k => delete b[k]);
-        b.first_name = node.querySelector('#e_first').value.trim(); b.middle_name = node.querySelector('#e_middle').value.trim(); b.last_name = node.querySelector('#e_last').value.trim();
-        b.gender = node.querySelector('#e_gender').value; b.marital_status = node.querySelector('#e_marital').value; b.birth_date = node.querySelector('#e_birth').value;
-        b.nationality_id = node.querySelector('#e_nat').value; b.governorate_id = node.querySelector('#e_gov').value; b.area_id = node.querySelector('#e_area').value; b.address = node.querySelector('#e_address').value.trim();
-        if (isUni) { b.university_id = node.querySelector('#e_uni').value; b.faculty_id = node.querySelector('#e_fac').value; b.major_id = node.querySelector('#e_major').value; b.academic_year = node.querySelector('#e_year').value; b.student_id = node.querySelector('#e_sid').value; b.expected_graduation_year = node.querySelector('#e_grad').value; }
-        Object.assign(b, { accepted_terms: true, accepted_general_terms: true, consent: true });
-        const rr = await Api.updateProfile(b);
+      S('e_gender', d.gender || 'male'); S('e_birth', d.birth_date); S('e_address', d.address);
+      $('e_birth').max = fmtDate(new Date());
+      fillSelect($('e_marital'), maritalOf(enums), 'اختر…'); $('e_marital').value = d.marital_status || '';
+      Api.nationalities().then(x => { fillSelect($('e_nat'), optArr(x), 'اختر…'); $('e_nat').value = d.nationality_id || ''; });
+      function loadAreas(gid, pre) { if (!gid) { fillSelect($('e_area'), [], 'اختر المحافظة أولاً'); return; } Api.areas(gid).then(x => { fillSelect($('e_area'), optArr(x).slice().reverse(), 'اختر…'); if (pre) $('e_area').value = pre; }); }
+      Api.governorates().then(x => { fillSelect($('e_gov'), optArr(x).slice().reverse(), 'اختر…'); $('e_gov').value = d.governorate_id || ''; loadAreas(d.governorate_id, d.area_id); });
+      $('e_gov').addEventListener('change', e => loadAreas(e.target.value));
+      const acad = mountAcademic($('academicBlock'), type, enums, Object.assign({}, d, p));
+      if (!$('academicBlock').children.length) $('academicBlock').appendChild(el('<p class="muted" style="font-size:13px">' + esc(d.user_type_label || 'لا توجد حقول إضافية لنوع حسابك.') + '</p>'));
+      const docs = mountDocs($('docs'), type, 2, accountDocs(d));
+
+      const save = $('e_save');
+      save.addEventListener('click', async () => {
+        showErrors(null);
+        const early = acad.check(); if (early) { revealFields(node, acad, early); return; }
+        btnLoading(save, true);
+        const me = await Api.me();
+        if (!me.ok || !me.data) { btnLoading(save, false); toast(me.message || 'تعذّر الحفظ', 'err'); return; }
+        const b = editableProfile(me.data);
+        const F = { first_name: 'e_first', middle_name: 'e_middle', last_name: 'e_last', gender: 'e_gender', marital_status: 'e_marital', birth_date: 'e_birth', nationality_id: 'e_nat', governorate_id: 'e_gov', area_id: 'e_area', address: 'e_address' };
+        Object.keys(F).forEach(k => {
+          const v = $(F[k]).value.trim();
+          // قائمة فارغة قد تعني أنها لم تُحمَّل: نُبقي القيمة المحفوظة بدل مسحها، إلا المنطقة إذا تغيّرت محافظتها
+          const keep = !v && $(F[k]).tagName === 'SELECT' && !(k === 'area_id' && $('e_gov').value && $('e_gov').value !== String(d.governorate_id || ''));
+          if (!keep) b[k] = v;
+        });
+        Object.assign(b, acad.collect());
+        const dc = await docs.collect();
+        const rr = await Api.saveProfileForm(b, { avatar: await avatarJob, documents: dc.files, kept: dc.kept });
         btnLoading(save, false);
         if (rr.ok) { const m2 = await Api.me(); if (m2.ok && m2.data) Api.saveProfile(m2.data); toast('تم حفظ التعديلات', 'ok'); go('#/profile'); }
-        else { toast(rr.message || (rr.errors && Object.values(rr.errors)[0][0]) || 'تعذّر الحفظ', 'err'); }
+        else if (rr.errors && Object.keys(rr.errors).length) revealFields(node, acad, rr.errors);
+        else toast(rr.message || 'تعذّر الحفظ', 'err');
       });
     });
   }
@@ -1902,31 +2082,47 @@
     node.querySelector('#back').addEventListener('click', () => go('#/profile'));
     render(node);
     const body = node.querySelector('#body');
-    Promise.all([Api.me(), Api.convertibleTypes()]).then(([me, ct]) => {
-      const d = me.data || {};
+    Promise.all([Api.me(), Api.convertibleTypes(), Api.academicEnums()]).then(([me, ct, en]) => {
+      body.innerHTML = '';
+      if (!me.ok || !me.data) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + esc(me.message || 'تعذّر تحميل البيانات') + '</div>')); return; }
+      const d = me.data, enums = (en.ok && en.data) || {};
       const types = (ct.ok && Array.isArray(ct.data)) ? ct.data : [];
-      body.innerHTML = '<p class="sub">نوعك الحالي: <b>' + (d.user_type_label || d.academic_type || '') + '</b></p>';
-      if (d.pending_type_change) { body.appendChild(el('<div class="note">لديك طلب تغيير قيد المراجعة من الإدارة.</div>')); }
+      body.appendChild(el('<p class="sub">نوعك الحالي: <b>' + esc(d.user_type_label || d.academic_type || '') + '</b></p>'));
+      if (d.pending_type_change) { body.appendChild(el('<div class="note">لديك طلب تغيير قيد المراجعة من الإدارة.</div>')); return; }
       if (!types.length) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('swap') + '</div>لا توجد أنواع متاحة للتحويل.</div>')); return; }
       body.appendChild(el('<div class="sec-head">اختر النوع الجديد</div>'));
-      let selected = null;
-      const list = el('<div></div>');
+      const list = el('<div></div>'), form = el('<div hidden><div class="sec-head">بيانات النوع الجديد</div><div id="academicBlock"></div><div id="docsHead" class="sec-head">الوثائق المطلوبة</div><div id="docs"></div></div>');
+      const btn = el('<button class="btn block" id="tcSubmit" disabled>تقديم الطلب</button>');
+      let selected = null, acad = null, docs = null;
       types.forEach(t => {
-        const c = el('<div class="set-item"><span>' + (t.label || t.value) + (t.required_documents_count ? (' · يتطلّب ' + t.required_documents_count + ' مستند') : '') + '</span><span class="chev">' + Icon('chevron') + '</span></div>');
-        c.addEventListener('click', () => { selected = t.value; list.querySelectorAll('.set-item').forEach(x => x.style.borderColor = 'var(--line)'); c.style.borderColor = 'var(--accent)'; });
+        const need = Number(t.required_documents_count) || 0;
+        const c = el('<button type="button" class="set-item typeopt"><span>' + esc(t.label || t.value) + (need ? ' · ' + (need === 1 ? 'وثيقة مطلوبة' : need === 2 ? 'وثيقتان مطلوبتان' : need + ' وثائق مطلوبة') : '') + '</span><span class="chev">' + Icon('chevron') + '</span></button>');
+        c.addEventListener('click', () => {
+          if (selected === t.value) return;
+          selected = t.value;
+          list.querySelectorAll('.typeopt').forEach(x => x.classList.toggle('on', x === c));
+          form.hidden = false; btn.disabled = false;
+          acad = mountAcademic(form.querySelector('#academicBlock'), t.value, enums, d.profile || {});
+          docs = mountDocs(form.querySelector('#docs'), t.value, need);
+          form.querySelector('#docsHead').hidden = !need;
+          form.firstChild.hidden = !form.querySelector('#academicBlock').children.length;
+          form.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        });
         list.appendChild(c);
       });
-      body.appendChild(list);
-      const note = el('<div class="note">بعد الإرسال، قد يحتاج طلبك لمراجعة الإدارة ورفع مستندات.</div>');
-      body.appendChild(note);
-      const btn = el('<button class="btn block" id="tcSubmit">تقديم الطلب</button>');
+      body.appendChild(list); body.appendChild(form);
+      body.appendChild(el('<div class="note">بعد الإرسال قد تراجع الإدارة طلبك قبل اعتماد النوع الجديد.</div>'));
       btn.addEventListener('click', async () => {
-        if (!selected) { toast('اختر نوعًا أولًا', 'err'); return; }
+        showErrors(null);
+        const early = acad.check(); if (early) { revealFields(node, acad, early); return; }
+        if (docs.missing()) { revealFields(node, acad, { verification_documents: ['ارفع كل الوثائق المطلوبة.'] }); return; }
         btnLoading(btn, true);
-        const r = await Api.updateProfile({ academic_type: selected, accepted_terms: true, accepted_general_terms: true, consent: true });
+        const dc = await docs.collect();
+        const r = await Api.saveProfileForm(Object.assign(editableProfile(d), acad.collect(), { academic_type: selected }), { documents: dc.files });
         btnLoading(btn, false);
-        if (r.ok) { toast('تم إرسال الطلب', 'ok'); go('#/profile'); }
-        else { toast(r.message || (r.errors && Object.values(r.errors)[0][0]) || 'تعذّر إرسال الطلب', 'err'); }
+        if (r.ok) { const m2 = await Api.me(); if (m2.ok && m2.data) Api.saveProfile(m2.data); toast('تم إرسال الطلب', 'ok'); go('#/profile'); }
+        else if (r.errors && Object.keys(r.errors).length) revealFields(node, acad, r.errors);
+        else toast(r.message || 'تعذّر إرسال الطلب', 'err');
       });
       body.appendChild(btn);
     });
@@ -1991,7 +2187,7 @@
       Api.notifications().then(r => {
         body.innerHTML = '';
         const list = (r.data && (r.data.notifications || r.data.data || r.data)) || [];
-        if (!r.ok) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + (r.message || 'تعذّر التحميل') + '</div>')); return; }
+        if (!r.ok) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + esc(r.message || 'تعذّر التحميل') + '</div>')); return; }
         if (!Array.isArray(list) || !list.length) { body.appendChild(el('<div class="empty"><div class="ico">' + Icon('bell') + '</div>لا توجد إشعارات.</div>')); return; }
         list.forEach(n => {
           const title = n.title || (n.data && n.data.title) || 'إشعار';
@@ -2000,7 +2196,9 @@
           const isRead = (n.is_read === true) || !!n.read_at;
           const unread = isRead ? '' : ' style="border-right:3px solid var(--accent)"';
           const tag = n.notification_type_name && /critical/i.test(n.notification_type_name) ? '<span class="tag" style="background:rgba(255,107,107,.15);color:var(--danger);margin-bottom:6px">هام</span>' : '';
-          body.appendChild(el('<div class="bk"' + unread + '>' + tag + '<div class="when">' + title + '</div>' + (text ? '<div class="meta">' + text + '</div>' : '') + (time ? '<div class="meta" style="opacity:.7">' + time + '</div>' : '') + '</div>'));
+          const card = el('<div class="bk"' + unread + '>' + tag + '<div class="when">' + esc(title) + '</div>' + (text ? '<div class="meta">' + esc(text) + '</div>' : '') + (time ? '<div class="meta" style="opacity:.7">' + esc(time) + '</div>' : '') + '</div>');
+          if (!isRead && n.id != null) card.addEventListener('click', async () => { const x = await Api.notificationRead(n.id); if (x.ok) card.style.borderRight = ''; }, { once: true });
+          body.appendChild(card);
         });
       });
     }
@@ -2051,6 +2249,18 @@
 
   /* ---------- صفحة ثابتة عامة (عن/شروط) ---------- */
   // يبني المحتوى الثابت من إعدادات موحّدة GET settings → {organization, application, legal, user}
+  // محتوى منسّق من لوحة الإدارة: نُبقي التنسيق ونحذف أي كود قابل للتنفيذ
+  function richHtml(html) {
+    const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    doc.querySelectorAll('script,style,iframe,object,embed,form,link,meta,base,svg,math').forEach(x => x.remove());
+    doc.querySelectorAll('*').forEach(x => [...x.attributes].forEach(a => {
+      const v = a.value.replace(/[\u0000-\u0020]/g, '');
+      if (/^on/i.test(a.name) || a.name === 'srcdoc' || (/^(href|src|action|formaction)$/i.test(a.name) && !/^(https?:|mailto:|tel:|#|\/|data:image\/(png|jpe?g|gif|webp))/i.test(v))) x.removeAttribute(a.name);
+    }));
+    const box = el('<div class="richtext"></div>');
+    box.append(...doc.body.childNodes);
+    return box;
+  }
   function looksHtml(s) { return /<[a-z][\s\S]*>/i.test(String(s || '')); }
   function screenStaticPage(title, build) {
     const node = el(
@@ -2073,9 +2283,7 @@
         if (s.rows) {
           s.rows.filter(x => x[2]).forEach(x => body.appendChild(el('<div class="info-row"><span class="ic">' + (Icon.has(x[0]) ? Icon(x[0]) : x[0]) + '</span><div><div class="k">' + x[1] + '</div><div class="v" dir="auto">' + esc(x[2]) + '</div></div></div>')));
         } else if (s.html && looksHtml(s.content)) {
-          const box = el('<div class="richtext"></div>');
-          box.innerHTML = s.content; // محتوى موثوق من لوحة الإدارة
-          body.appendChild(box);
+          body.appendChild(richHtml(s.content));
         } else {
           const box = el('<div class="note" style="white-space:pre-wrap;line-height:1.9"></div>');
           box.textContent = String(s.content || s.text).replace(/<[^>]+>/g, '');

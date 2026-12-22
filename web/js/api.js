@@ -168,9 +168,20 @@
     me: () => request('profile/academic', { auth: true }),
     academicEnums: () => request('academic/enums', { auth: true }),
     updateProfile: (body) => request('profile/academic', { method: 'PUT', auth: true, body }),
+    // حفظ الملف مع صورة أو وثائق. الملفات لا تُقرأ في طلب PUT، لذلك يُرسَل POST مع _method=PUT كما في التطبيق الأصلي
+    saveProfileForm: (body, { avatar, documents = [], kept = [] } = {}) => {
+      if (!avatar && !documents.length) return Api.updateProfile(body);
+      const fd = new FormData();
+      fd.set('_method', 'PUT');
+      Object.keys(body).forEach(k => { const v = body[k]; if (v !== null && v !== undefined) fd.set(k, v === true ? '1' : v === false ? '0' : v); });
+      if (avatar) fd.set('avatar', avatar);
+      documents.forEach(f => fd.append('verification_documents[]', f));
+      kept.forEach(id => fd.append('kept_document_ids[]', id));
+      return request('profile/academic', { method: 'POST', auth: true, body: fd, timeout: 120000 });
+    },
 
     /* ---------- البريد الإلكتروني ---------- */
-    setEmail: (email) => request('profile/email', { method: 'POST', auth: true, body: { email: (email || '').trim() } }),
+    setEmail: (email) => request('profile/email', { method: 'PUT', auth: true, body: { email: (email || '').trim() } }),
     sendEmailCode: () => request('profile/email/send-verification', { method: 'POST', auth: true }),
     verifyEmail: (code) => request('profile/email/verify', { method: 'POST', auth: true, body: { code: String(code) } }),
 
@@ -280,8 +291,24 @@
     supportEnums: () => request('support/enums', { auth: true }),
     newTicket: (body) => request('tickets', { method: 'POST', auth: true, body }),
     // ---------- الأخبار ----------
-    news: () => request('news', { auth: true }).then(r => r.ok ? r : request('project-news', { auth: true })),
-    newsDetails: (id) => request('news/' + id, { auth: true }).then(r => r.ok ? r : request('news-details?id=' + encodeURIComponent(id), { auth: true })),
+    news: () => request('news', { auth: true }),
+    // لا يوجد مسار لخبر منفرد على الخادم: محتوى الخبر يأتي كاملًا مع القائمة
+    newsDetails: async (id) => {
+      const same = n => n && String(n.id) === String(id);
+      const home = await Api.homepage();
+      const hit = (((home.sections || {})['news.latest'] || {}).news || []).find(same);
+      if (hit) return { ok: true, data: hit };
+      let last = 1, r = home;
+      for (let p = 1; p <= Math.min(last, 10); p++) {
+        r = await request('news' + (p > 1 ? '?page=' + p : ''), { auth: true });
+        if (!r.ok) return r;
+        const d = r.data || {};
+        const found = (Array.isArray(d) ? d : [].concat(d.news && d.news.data || d.news || d.data || [])).find(same);
+        if (found) return { ok: true, data: found };
+        last = catalogLastPage(r);
+      }
+      return { ok: false, message: 'لم يعد هذا الخبر متاحًا.' };
+    },
 
     /* ---------- enums التسجيل ---------- */
     nationalities: () => request('locations/nationalities').then(r => r.ok ? r : request('nationalities')),
@@ -293,8 +320,9 @@
     facMajors: (facId) => request('faculties/' + facId + '/majors', { auth: true }).then(r => r.ok ? r : request('majors?faculty_id=' + facId, { auth: true })),
 
     /* ---------- إكمال الملف / الإشعارات / الإعدادات ---------- */
-    registerAcademic: (body) => request('auth/register-academic', { method: 'POST', auth: true, body, timeout: body instanceof FormData ? 60000 : 20000 }),
+    registerAcademic: (body) => request('auth/register-academic', { method: 'POST', auth: true, body, timeout: body instanceof FormData ? 120000 : 20000 }),
     notifications: () => request('notifications', { auth: true }),
+    notificationRead: (id) => request('notifications/' + encodeURIComponent(id) + '/read', { method: 'POST', auth: true }),
     notificationsReadAll: () => request('notifications/mark-all-read', { method: 'POST', auth: true }),
     deleteAccount: () => request('auth/delete-account', { method: 'DELETE', auth: true }),
   };
