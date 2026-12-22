@@ -107,6 +107,29 @@
 
   let onUnauthorized = null;
 
+  const CATALOG = {
+    workshops: { path: 'activities', enroll: 'enrollments', key: 'activity_id' },
+    events: { path: 'activity-events', enroll: 'activity-event-enrollments', key: 'activity_event_id' },
+    projects: { path: 'activity-projects', enroll: 'activity-project-enrollments', key: 'activity_project_id' },
+    volunteers: { path: 'activity-volunteers', enroll: 'activity-volunteer-enrollments', key: 'activity_volunteer_id' },
+  };
+  // القائمة قد تأتي مباشرةً أو داخل مفتاح (activities / data / items …)
+  function catalogItems(d) {
+    if (Array.isArray(d)) return d.slice();
+    if (!d || typeof d !== 'object') return [];
+    const known = ['activities', 'workshops', 'events', 'activity_events', 'projects', 'activity_projects', 'volunteers', 'activity_volunteers', 'items', 'data'];
+    for (const k of known) {
+      if (Array.isArray(d[k])) return d[k].slice();
+      if (d[k] && Array.isArray(d[k].data)) return d[k].data.slice();
+    }
+    return [];
+  }
+  function catalogLastPage(r) {
+    const d = r.data || {}, raw = r.raw || {};
+    const m = [d.pagination, d.meta, d, raw.meta, raw.pagination, d.activities].find(x => x && x.last_page);
+    return m ? Number(m.last_page) || 1 : 1;
+  }
+
   const Api = {
     BASE,
     LS,
@@ -205,6 +228,25 @@
     myEnrollments: () => request('enrollments', { auth: true }),
     // التسجيل في نشاط/فعالية (نرسل مفتاحين احتياطًا لاختلاف التسمية)
     enroll: (activityId) => request('enrollments', { method: 'POST', auth: true, body: { activity_id: activityId, activity_event_id: activityId } }),
+    // الأقسام الأربعة كما في التطبيق الأصلي: لكل قسم مصدر مستقل على الخادم
+    // (الورشات التدريبية = activities، وليست activity-events)
+    catalogList: async (kind) => {
+      const path = CATALOG[kind].path;
+      const first = await request(path, { auth: true });
+      if (!first.ok) return first;
+      const items = catalogItems(first.data);
+      const last = catalogLastPage(first);
+      for (let p = 2; p <= Math.min(last, 15); p++) {
+        const r = await request(path + '?page=' + p, { auth: true });
+        if (!r.ok) break;
+        items.push(...catalogItems(r.data));
+      }
+      const seen = new Set();
+      first.items = items.filter(x => { if (!x || x.id == null) return !!x; if (seen.has(x.id)) return false; seen.add(x.id); return true; });
+      return first;
+    },
+    catalogDetails: (kind, id) => request(CATALOG[kind].path + '/' + encodeURIComponent(id), { auth: true }),
+    catalogEnroll: (kind, id) => request(CATALOG[kind].enroll, { method: 'POST', auth: true, body: { [CATALOG[kind].key]: id } }),
     // الانسحاب/إلغاء التسجيل
     withdraw: (enrollmentId) => request('enrollments/' + enrollmentId, { method: 'DELETE', auth: true }),
     mySessions: () => request('activities/my-sessions', { auth: true }),

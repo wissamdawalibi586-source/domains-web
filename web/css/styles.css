@@ -500,3 +500,16 @@ textarea.input { min-height: 92px; font-family: inherit; line-height: 1.7; }
 .agree-row { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 2px; cursor: pointer; font-size: 14.5px; }
 .agree-row input[type="checkbox"] { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: 0 0 auto; }
 .agree-row b { color: var(--text); }
+
+/* العنوان بجانب زرّ الرجوع لا تحته */
+.appbar .backx ~ h1, .appbar .backx ~ .sub { padding-inline-start: 50px; }
+.appbar .backx ~ h1 { min-height: 38px; display: flex; align-items: center; }
+/* تصفية وبحث أقسام الأنشطة */
+.filter-row { display: flex; gap: 8px; overflow-x: auto; padding: 12px 0 14px; scrollbar-width: none; }
+.filter-row::-webkit-scrollbar { display: none; }
+.filter-row .chip { flex: 0 0 auto; min-width: 0; padding: 8px 15px; font-size: 13.5px; border-radius: 20px; }
+.seatbar { margin: 14px 0; }
+.seatbar-h { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 7px; }
+.seatbar-h b { color: var(--text); }
+.seatbar-t { height: 8px; border-radius: 8px; background: var(--surface-2); overflow: hidden; }
+.seatbar-t span { display: block; height: 100%; background: var(--accent); border-radius: 8px; }
