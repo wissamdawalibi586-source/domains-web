@@ -513,3 +513,10 @@ textarea.input { min-height: 92px; font-family: inherit; line-height: 1.7; }
 .seatbar-h b { color: var(--text); }
 .seatbar-t { height: 8px; border-radius: 8px; background: var(--surface-2); overflow: hidden; }
 .seatbar-t span { display: block; height: 100%; background: var(--accent); border-radius: 8px; }
+
+/* حالة الحساب */
+.acct-banner { background: var(--surface); border: 1.5px solid var(--ab); border-radius: 18px; padding: 15px 17px; margin-bottom: 16px; }
+.acct-banner .ab-h { display: flex; align-items: center; gap: 8px; color: var(--ab); font-size: 15.5px; }
+.acct-banner .ab-t { font-size: 13.5px; line-height: 1.8; color: var(--muted); margin-top: 6px; }
+.acct-banner .ab-n { font-size: 13.5px; line-height: 1.8; margin-top: 8px; white-space: pre-wrap; }
+.acct-chip { color: var(--ab); background: var(--surface-2); }

@@ -272,6 +272,35 @@
     return nav;
   }
 
+  /* ---------- حالة الحساب ----------
+     من حقول الخادم الفعلية: verified_by_admin و modification_status و is_profile_complete.
+     لا يُعدّ الحساب مفعّلًا إلا بتأكيد صريح؛ أي حقل ناقص يعني «غير مفعّل». */
+  function accountState(d) {
+    d = d || {};
+    const m = String(d.modification_status || '').toLowerCase();
+    if (m && !/^(none|resolved|approved|completed|closed)$/.test(m)) {
+      if (/submit|review/.test(m)) return { key: 'review', icon: 'hourglass', color: 'var(--amber)', label: 'تعديلاتك قيد المراجعة', text: 'وصلت تعديلاتك إلى إدارة المركز، وستُراجَع قريبًا.' };
+      return { key: 'modify', icon: 'alert', color: 'var(--danger)', label: 'يلزم تعديل المعلومات', text: 'طلبت إدارة المركز تعديل معلومات حسابك.', note: d.modification_instructions || '', action: 'تعديل المعلومات' };
+    }
+    if (d.is_profile_complete === false) return { key: 'incomplete', icon: 'alert', color: 'var(--amber)', label: 'بيانات ناقصة', text: 'أكمل بياناتك لاستخدام كل ميزات التطبيق.', action: 'إكمال البيانات' };
+    if (d.verified_by_admin === true || d.verified_by_admin === 1) return { key: 'active', icon: 'check', color: 'var(--ok)', label: 'مُفعّل' };
+    return { key: 'pending', icon: 'hourglass', color: 'var(--amber)', label: 'غير مُفعّل بعد', text: 'حسابك بانتظار التفعيل من إدارة المركز، ولا يمكن دخول القاعة أو الحجز قبل ذلك.' };
+  }
+  // بطاقة تنبيه تظهر ما دام الحساب غير مفعّل (لا شيء للحساب المفعّل)
+  function accountBanner(d) {
+    const st = accountState(d);
+    if (st.key === 'active') return null;
+    const card = el('<div class="acct-banner"><div class="ab-h">' + Icon(st.icon) + '<b>' + st.label + '</b></div><div class="ab-t">' + st.text + '</div></div>');
+    card.style.setProperty('--ab', st.color);
+    if (st.note) { const n = el('<div class="ab-n"></div>'); n.textContent = 'ملاحظة الإدارة: ' + st.note; card.appendChild(n); }
+    if (st.action) {
+      const b = el('<button class="btn block" style="margin-top:12px">' + st.action + '</button>');
+      b.addEventListener('click', () => go(d.academic_type ? '#/edit-profile' : '#/complete-profile'));
+      card.appendChild(b);
+    }
+    return card;
+  }
+
   /* ---------- الشاشة الرئيسية (مطابقة للتطبيق) ---------- */
   function screenHome() {
     const p = Api.getProfile();
@@ -281,7 +310,7 @@
       '<div class="page">' +
       '<div class="appbar"><div class="bell" id="bell">' + Icon('bell', 'lg') + '<span class="badge">99+</span></div>' +
       '  <h1>مرحباً بك! ' + (fname || '') + '</h1>' + (uni ? '<div class="sub">' + uni + '</div>' : '') + '</div>' +
-      '<div class="pagepad">' +
+      '<div class="pagepad"><div id="acct"></div>' +
       '  <div class="hall"><h3>' + Icon('book') + ' حالة القاعة</h3><span class="badge" id="hallbadge" style="background:var(--surface-2);color:var(--muted)">…</span></div>' +
       '  <div class="bigcard">' +
       '    <div class="toprow"><div class="bal" id="bal">—<small>الرصيد المتبقّي</small></div><button class="link" data-nav="#/tokens">سجل التوكِنز ' + Icon('chevron') + '</button></div>' +
@@ -301,6 +330,13 @@
     render(node);
     app.appendChild(bottomNav('home'));
     maybeShowInstallHint();
+    // حالة الحساب من الخادم مباشرةً (قد تتغيّر من المنصّة في أي وقت)
+    Api.me().then(r => {
+      if (!r.ok || !r.data) return;
+      Api.saveProfile(r.data);
+      const b = accountBanner(r.data);
+      if (b) node.querySelector('#acct').appendChild(b);
+    });
     // الرصيد وحالة القاعة
     Api.szTokens().then(r => { if (r.ok && r.data && r.data.stats) node.querySelector('#bal').innerHTML = r.data.stats.current_balance_tokens + ' توكِنز<small>الرصيد المتبقّي</small>'; });
     Api.szTimeline().then(r => {
@@ -401,7 +437,13 @@
           // 2) نوع الحساب غير مؤهّل
           if (/لنوع حسابك|BOOKING_NOT_ALLOWED/i.test(txt)) { bodyEl.appendChild(el('<div class="empty"><div class="ico">' + Icon('ban') + '</div>حجز منطقة الدراسة غير متاح لنوع حسابك حاليًا.<br><span style="font-size:12.5px;opacity:.85">للاستفسار راجع إدارة المركز.</span></div>')); return; }
           // 3) قيد المراجعة / التفعيل
-          if (r.status === 403 || /مراجعة|review|تفعيل|غير مفعّل|not.*activ/i.test(txt)) { bodyEl.appendChild(el('<div class="empty"><div class="ico">' + Icon('hourglass') + '</div>حسابك قيد المراجعة.<br>سيُفعَّل من إدارة المركز قريبًا، وبعدها يمكنك الحجز.</div>')); return; }
+          if (r.status === 403 || /مراجعة|review|تفعيل|غير مفعّل|not.*activ/i.test(txt)) {
+            Api.me().then(m => {
+              const b = m.ok && m.data ? accountBanner(m.data) : null;
+              bodyEl.appendChild(b || el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + esc(r.message || 'الحجز غير متاح لحسابك حاليًا.') + '</div>'));
+            });
+            return;
+          }
           // 4) خطأ عام
           const msg = (r.errors && r.errors.date && r.errors.date[0]) || r.message || 'تعذّر تحميل الأوقات';
           bodyEl.appendChild(el('<div class="empty"><div class="ico">' + Icon('alert') + '</div>' + msg + '</div>')); return;
@@ -835,8 +877,10 @@
       if (a.facilitator) chips.push(['user', a.facilitator]);
       if (a.capacity != null) chips.push(['users', 'السعة ' + a.capacity + (a.available_spots != null ? (' · متاح ' + a.available_spots) : '')]);
       if (a.enrollment_type_label) chips.push(['check', a.enrollment_type_label]);
-      if (a.token_rules && a.token_rules.join_cost) chips.push(['ticket', 'التكلفة ' + a.token_rules.join_cost + ' توكِن']);
-      if (a.token_rules && a.token_rules.reward) chips.push(['gift', 'مكافأة ' + a.token_rules.reward]);
+      const amt = x => (x && typeof x === 'object') ? (x.amount ? x.amount + ' ' + (x.balance_type_label || 'توكِن') : '') : (x ? x + ' توكِن' : '');
+      const tr = a.token_rules || {};
+      if (amt(tr.join_cost)) chips.push(['ticket', 'التكلفة ' + amt(tr.join_cost)]);
+      if (amt(tr.reward)) chips.push(['gift', 'مكافأة ' + amt(tr.reward)]);
       if (chips.length) body.appendChild(el('<div class="chipline">' + chips.map(c => '<span class="ch">' + Icon(c[0]) + ' ' + esc(c[1]) + '</span>').join('') + '</div>'));
 
       if (a.description) { body.appendChild(el('<div class="sec-head">الوصف</div>')); const d = el('<div class="note" style="white-space:pre-wrap;line-height:1.9"></div>'); d.textContent = a.description; body.appendChild(d); }
@@ -1303,15 +1347,17 @@
       const d = r.data; Api.saveProfile(d);
       const facYear = [val(d.faculty), (d.academic_year ? ('السنة ' + val(d.academic_year)) : '')].filter(Boolean).join(' - ');
       const avatar = d.avatar ? ('<img class="pf-av" src="' + d.avatar + '" alt="" />') : '<div class="pf-av pf-ph">' + Icon('user', 'xl') + '</div>';
-      const active = (d.is_active !== false && d.status !== 'inactive');
+      const st = accountState(d);
       const head = el('<div class="pf-head">' + avatar +
         '<div class="pf-name">' + (d.full_name || ((d.first_name || '') + ' ' + (d.last_name || ''))) + '</div>' +
         (facYear ? '<div class="pf-sub">' + facYear + '</div>' : '') +
         '<div class="chips-row">' +
-        (active ? '<span class="chip-badge ok">' + Icon('check') + ' مُفعّل</span>' : '<span class="chip-badge" style="background:rgba(245,166,35,.15);color:var(--amber)">' + Icon('hourglass') + ' قيد التفعيل</span>') +
+        '<span class="chip-badge acct-chip" style="--ab:' + st.color + '">' + Icon(st.icon) + ' ' + st.label + '</span>' +
         (d.user_type_label ? '<span class="chip-badge teal">' + Icon('user') + ' ' + d.user_type_label + '</span>' : '') +
         '</div></div>');
       body.appendChild(head);
+      const banner = accountBanner(d);
+      if (banner) body.appendChild(banner);
 
       // بطاقة إضافة البريد (إن لم يوجد)
       if (!d.email) {
