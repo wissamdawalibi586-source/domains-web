@@ -520,3 +520,18 @@ textarea.input { min-height: 92px; font-family: inherit; line-height: 1.7; }
 .acct-banner .ab-t { font-size: 13.5px; line-height: 1.8; color: var(--muted); margin-top: 6px; }
 .acct-banner .ab-n { font-size: 13.5px; line-height: 1.8; margin-top: 8px; white-space: pre-wrap; }
 .acct-chip { color: var(--ab); background: var(--surface-2); }
+
+/* الأخبار وجدول القاعة */
+.news-head { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; }
+.news-head .link { background: none; border: 0; color: var(--accent); font: inherit; font-size: 13.5px; font-weight: 700; padding: 10px 0; cursor: pointer; }
+.news-ex, .sched-intro { color: var(--muted); font-size: 13.5px; line-height: 1.8; margin-top: 6px; white-space: pre-wrap; }
+.sched-row { display: flex; align-items: center; gap: 9px; padding: 9px 10px; font-size: 14px; border-radius: 10px; }
+.sched-row + .sched-row { border-top: 1px solid var(--line); }
+.sched-row.today { background: var(--surface-2); }
+.sched-note { flex: 1; color: var(--muted); font-size: 13px; }
+.sched-date { color: var(--muted); font-size: 13px; }
+/* قوائم القواعد والمتطلبات وردود الإدارة */
+.rules { margin: 0; padding-inline-start: 20px; line-height: 1.9; font-size: 14px; }
+.rules li + li { margin-top: 6px; }
+.reply { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: 13.5px; line-height: 1.8; }
+[hidden] { display: none !important; }

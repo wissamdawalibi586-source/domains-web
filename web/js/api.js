@@ -108,10 +108,10 @@
   let onUnauthorized = null;
 
   const CATALOG = {
-    workshops: { path: 'activities', enroll: 'enrollments', key: 'activity_id' },
-    events: { path: 'activity-events', enroll: 'activity-event-enrollments', key: 'activity_event_id' },
-    projects: { path: 'activity-projects', enroll: 'activity-project-enrollments', key: 'activity_project_id' },
-    volunteers: { path: 'activity-volunteers', enroll: 'activity-volunteer-enrollments', key: 'activity_volunteer_id' },
+    workshops: { path: 'activities', mine: 'enrollments' },
+    events: { path: 'activity-events', mine: 'activity-event-enrollments' },
+    projects: { path: 'activity-projects' },
+    volunteers: { path: 'activity-volunteers', mine: 'activity-volunteer-enrollments' },
   };
   // القائمة قد تأتي مباشرةً أو داخل مفتاح (activities / data / items …)
   function catalogItems(d) {
@@ -188,7 +188,19 @@
     szBook: (startsAt, endsAt, acceptedTerms) => request('study-zone/bookings', { method: 'POST', auth: true, body: Object.assign({ starts_at: startsAt, ends_at: endsAt }, acceptedTerms ? { accepted_terms: true, agree_terms: true, terms_accepted: true } : {}) }),
     szCancel: (id) => request('study-zone/bookings/' + id, { method: 'DELETE', auth: true }),
     // تعديل حجز قائم (تغيير وقت البدء/الانتهاء). المسار في التطبيق: study-zone/booking/edit
-    szEditBooking: (id, startsAt, endsAt) => request('study-zone/booking/edit', { method: 'PUT', auth: true, body: { booking_id: id, id: id, starts_at: startsAt, ends_at: endsAt } }),
+    szEditBooking: (id, startsAt, endsAt) => request('study-zone/bookings/' + id, { method: 'PUT', auth: true, body: { starts_at: startsAt, ends_at: endsAt } }),
+    szRules: (libraryId) => request('study-zone/bookings/booking-rules/' + (libraryId || 1), { auth: true }),
+    // الاستراحة: طلب ثم مسح رمز الخروج عند الاستقبال؛ والحذف يلغي الطلب
+    breakStart: () => request('study-zone/breaks', { method: 'POST', auth: true, body: {} }),
+    breakCancel: (id) => request('study-zone/breaks/' + id, { method: 'DELETE', auth: true }),
+    // الرئيسية: أقسام بمفاتيح (الأخبار، حالة المكتبة، الإشعارات، الرصيد…)
+    homepage: async () => {
+      const r = await request('homepage', { auth: true });
+      const sections = {};
+      ((r.ok && r.data && r.data.sections) || []).forEach(x => { sections[x.key] = x.data; });
+      r.sections = sections;
+      return r;
+    },
     szQrCode: () => request('study-zone/qr-code', { auth: true }),
     // كل محتوى الصفحات الثابتة في استدعاء واحد: {organization, application, legal, user}
     settings: () => request('settings', { auth: true }),
@@ -221,13 +233,22 @@
     },
 
     /* ---------- الفعاليات والأنشطة ---------- */
-    events: () => request('activity-events', { auth: true }),
-    activities: (q) => request('activity-events' + (q ? ('?' + q) : ''), { auth: true }),
-    activityDetails: (id) => request('activity-events/' + id, { auth: true }),
-    activityEnums: () => request('activity-events/enums', { auth: true }),
-    myEnrollments: () => request('enrollments', { auth: true }),
-    // التسجيل في نشاط/فعالية (نرسل مفتاحين احتياطًا لاختلاف التسمية)
-    enroll: (activityId) => request('enrollments', { method: 'POST', auth: true, body: { activity_id: activityId, activity_event_id: activityId } }),
+    // تسجيلاتي من الأقسام الثلاثة، وكل تسجيل يحمل قسمه (kind) ونشاطه (activity)
+    myEnrollments: async () => {
+      const kinds = Object.keys(CATALOG).filter(k => CATALOG[k].mine);
+      const rs = await Promise.all(kinds.map(k => request(CATALOG[k].mine, { auth: true })));
+      if (!rs[0].ok) return rs[0];
+      const enrollments = [], stats = { attended_hours: 0, attended_activities_count: 0 };
+      rs.forEach((r, i) => {
+        if (!r.ok || !r.data) return;
+        (r.data.enrollments || []).forEach(en => enrollments.push(Object.assign({}, en, {
+          kind: kinds[i], activity: en.activity || en.activity_event || en.activity_volunteer || en.event || {},
+        })));
+        const st = r.data.stats || {};
+        Object.keys(stats).forEach(k => { stats[k] += Number(st[k]) || 0; });
+      });
+      return Object.assign({}, rs[0], { data: { enrollments, stats } });
+    },
     // الأقسام الأربعة كما في التطبيق الأصلي: لكل قسم مصدر مستقل على الخادم
     // (الورشات التدريبية = activities، وليست activity-events)
     catalogList: async (kind) => {
@@ -246,18 +267,18 @@
       return first;
     },
     catalogDetails: (kind, id) => request(CATALOG[kind].path + '/' + encodeURIComponent(id), { auth: true }),
-    catalogEnroll: (kind, id) => request(CATALOG[kind].enroll, { method: 'POST', auth: true, body: { [CATALOG[kind].key]: id } }),
-    // الانسحاب/إلغاء التسجيل
-    withdraw: (enrollmentId) => request('enrollments/' + enrollmentId, { method: 'DELETE', auth: true }),
+    catalogEnroll: (kind, id) => request(CATALOG[kind].path + '/' + encodeURIComponent(id) + '/enroll', { method: 'POST', auth: true, body: {} }),
     mySessions: () => request('activities/my-sessions', { auth: true }),
     myTrainings: () => request('activities/my-trainings', { auth: true }),
     sessionQr: () => request('activities/my-sessions/qr-code', { auth: true }),
     // ---------- الميزة 4: مسح الحضور ----------
-    attendanceScan: (code) => request('activities/attendance/scan', { method: 'POST', auth: true, body: { code: code, qr_code: code, token: code } }),
+    attendanceScan: (code) => request('activities/attendance/scan', { method: 'POST', auth: true, body: { code: code } }),
     // ---------- الميزة 6: الشكاوى ----------
-    complaints: () => request('settings/complaints/sent', { auth: true }).then(r => r.ok ? r : request('settings/complaints', { auth: true })).then(r => r.ok ? r : request('complaints', { auth: true })),
-    newComplaint: (body) => request('settings/complaints/new', { method: 'POST', auth: true, body }).then(r => (r.status && r.status !== 404) ? r : request('new-complaint', { method: 'POST', auth: true, body })),
-    complaintTypes: () => request('settings/complaints/types', { auth: true }).then(r => r.ok ? r : request('complaint-types', { auth: true })),
+    // اسمها على الخادم «tickets»
+    tickets: () => request('tickets', { auth: true }),
+    ticketTypes: () => request('tickets/types', { auth: true }),
+    supportEnums: () => request('support/enums', { auth: true }),
+    newTicket: (body) => request('tickets', { method: 'POST', auth: true, body }),
     // ---------- الأخبار ----------
     news: () => request('news', { auth: true }).then(r => r.ok ? r : request('project-news', { auth: true })),
     newsDetails: (id) => request('news/' + id, { auth: true }).then(r => r.ok ? r : request('news-details?id=' + encodeURIComponent(id), { auth: true })),
